@@ -1,0 +1,55 @@
+/* Documents are local layers. The source page never navigates or becomes a backdrop. */
+window.DemoDocumentMotion=(()=>{
+  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const embedded=window.parent!==window&&new URLSearchParams(location.search).get('readerLayer')==='1';
+  if(embedded)document.documentElement.classList.add('reader-embedded');
+  let localBusy=false,layer,announced=false;
+  function send(type,extra={}){if(embedded)parent.postMessage({source:'demo-document-layer',type,...extra},location.origin);}
+  async function slide(element,mode){
+    const open=mode==='open',animation=element.animate([{transform:open?'translateY(100%)':'translateY(0)'},{transform:open?'translateY(0)':'translateY(100%)'}],{duration:reduced()?1:open?280:220,easing:open?'cubic-bezier(.22,1,.36,1)':'cubic-bezier(.4,0,1,1)',fill:'both'});
+    try{await animation.finished}catch{}return animation;
+  }
+  function ready(){if(embedded&&!announced){announced=true;send('ready');}}
+  async function run(mode,update){
+    if(localBusy)return;localBusy=true;
+    try{
+      const reader=document.querySelector('.materials-file-page');
+      if(embedded){await update();ready();return;}
+      if(mode==='open'){await update();if(reader?.open){const a=await slide(reader,'open');a.cancel();}}
+      else{const a=reader?.open?await slide(reader,'close'):null;await update();a?.cancel();}
+    }finally{localBusy=false;}
+  }
+  function fitLayer(){
+    if(!layer)return;const box=layer.shell.getBoundingClientRect(),header=layer.shell.querySelector('.s51'),headerTop=header?.getBoundingClientRect().top??box.top,top=Math.max(box.top,headerTop);
+    Object.assign(layer.host.style,{left:box.left+'px',top:top+'px',width:box.width+'px',height:Math.max(0,box.bottom-top)+'px'});
+  }
+  async function dismiss(nextURL){
+    const current=layer;if(!current||current.closing)return;current.closing=true;
+    clearTimeout(current.timer);
+    if(current.visible)await slide(current.frame,'close');
+    if(layer!==current)return;
+    current.observer.disconnect();current.host.remove();current.shell.inert=current.wasInert;layer=undefined;
+    current.trigger?.focus({preventScroll:true});
+    if(nextURL)location.assign(nextURL);
+  }
+  function open(href,recordHistory=true){
+    if(layer)return;const shell=document.querySelector('body>.screen-shell');if(!shell){location.assign(href);return;}
+    const url=new URL(href,location.href);if(url.origin!==location.origin)return;
+    url.searchParams.set('readerLayer','1');
+    const host=document.createElement('div'),frame=document.createElement('iframe');host.className='document-layer';host.setAttribute('role','region');host.setAttribute('aria-label','文档阅读');frame.className='document-layer-frame';frame.title='文档阅读';frame.setAttribute('allow','clipboard-write');frame.src=url.href;host.append(frame);
+    const current=layer={host,frame,shell,trigger:document.activeElement,wasInert:shell.inert,visible:false,closing:false};
+    current.observer=new ResizeObserver(fitLayer);current.observer.observe(shell);document.body.append(host);fitLayer();shell.inert=true;
+    if(recordHistory)history.pushState({...history.state,documentLayer:true,documentLayerURL:href},'',location.href);
+    current.timer=setTimeout(()=>{if(layer!==current||current.visible)return;dismiss();const status=document.createElement('p');status.className='document-layer-error';status.setAttribute('role','status');status.textContent='文档未能打开，请重试';document.body.append(status);setTimeout(()=>status.remove(),2500);if(history.state?.documentLayer)history.back();},12000);
+  }
+  window.addEventListener('message',async event=>{
+    const current=layer,data=event.data;if(!current||event.origin!==location.origin||event.source!==current.frame.contentWindow||data?.source!=='demo-document-layer')return;
+    if(data.type==='ready'&&!current.visible&&!current.closing){clearTimeout(current.timer);current.visible=true;current.frame.style.visibility='visible';current.frame.style.transform='translateY(0)';const a=await slide(current.frame,'open');if(layer===current&&!current.closing)a.cancel();}
+    if(data.type==='close'&&!current.closing){if(history.state?.documentLayer)history.back();else dismiss();}
+    if(data.type==='navigate'&&!current.closing){const url=new URL(data.href,location.href);if(url.origin!==location.origin)return;current.nextURL=url.href;if(history.state?.documentLayer)history.back();else dismiss(url.href);}
+  });
+  window.addEventListener('popstate',event=>{if(layer&&!history.state?.documentLayer){event.stopImmediatePropagation();dismiss(layer.nextURL);}else if(!layer&&history.state?.documentLayer&&history.state.documentLayerURL){event.stopImmediatePropagation();open(history.state.documentLayerURL,false);}},{capture:true});
+  window.addEventListener('resize',fitLayer);window.visualViewport?.addEventListener('resize',fitLayer);
+  window.addEventListener('keydown',event=>{if(event.key==='Escape'&&layer&&!layer.closing){if(history.state?.documentLayer)history.back();else dismiss();}});
+  return{open,ready,run,embedded,closeEmbedded:()=>send('close'),navigate:href=>embedded?send('navigate',{href}):location.assign(href),busy:()=>localBusy,leaving:()=>false};
+})();

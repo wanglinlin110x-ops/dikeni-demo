@@ -181,3 +181,7 @@ body[data-page="library"]{font-family:Arial,"PingFang SC",sans-serif;font-size:1
 .materials-version-open[aria-current="true"]{background:transparent}
 .library-shell:has(.materials-versions[open])::after{z-index:25}
 .file-action-menu:not(.file-menu-from-reader) [data-image-action="versions"]{display:none}
+
+/* The system/mock status bar belongs to the stationary phone canvas. */
+.materials-preview.materials-file-page{top:var(--reader-system-top,44px);height:calc(100% - var(--reader-system-top,44px));padding-top:0!important}
+.materials-file-page>.file-page-status{display:none}

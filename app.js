@@ -749,6 +749,7 @@
   }
   restoreSidebar();
   window.DemoStartup?.ready();
+  window.DemoDocumentMotion?.ready();
   window.addEventListener('pageshow', event => { navigatingToChat = false; voiceInput?.cancel(false); updateSend(); fitSmallScreen(); restoreSidebar(event); });
   window.addEventListener('resize', fitSmallScreen);
   document.addEventListener('focusin', () => requestAnimationFrame(fitSmallScreen));

@@ -2387,7 +2387,8 @@ window.ChatConversations = (() => {
       if(action==='material-preview'){
         const file=Boolean(button.closest('.chat-reply-files')),returnTo=location.pathname+location.search+location.hash;
         if(file&&this.scroller){try{sessionStorage.setItem('demo-turn-reading-'+this.session.id,JSON.stringify({scroll:this.scroller.scrollTop}))}catch{}}
-        location.assign('library.html?conversation='+encodeURIComponent(this.session.id)+'&preview='+encodeURIComponent(button.dataset.materialKey)+(file?'&from=chat&returnTo='+encodeURIComponent(returnTo)+'#files':'#images'));return;
+        const destination='library.html?conversation='+encodeURIComponent(this.session.id)+'&preview='+encodeURIComponent(button.dataset.materialKey)+(file?'&from=chat&returnTo='+encodeURIComponent(returnTo)+'#files':'#images');
+        if(file&&window.DemoDocumentMotion){DemoDocumentMotion.open(destination);return;}location.assign(destination);return;
       }
       if (action === 'attachment') {
         try { await AttachmentStorage.download(button.dataset.attachmentId); } catch { this.onError('附件暂时无法打开，请重新添加'); }
@@ -3834,6 +3835,7 @@ window.VoiceUnderstanding = (() => {
   }
   restoreSidebar();
   window.DemoStartup?.ready();
+  window.DemoDocumentMotion?.ready();
   window.addEventListener('pageshow', event => { navigatingToChat = false; voiceInput?.cancel(false); updateSend(); fitSmallScreen(); restoreSidebar(event); });
   window.addEventListener('resize', fitSmallScreen);
   document.addEventListener('focusin', () => requestAnimationFrame(fitSmallScreen));
