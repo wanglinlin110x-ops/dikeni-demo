@@ -1523,3 +1523,7 @@ body[data-page="conversation"] .chat-sales-analysis .chat-paragraph{line-height:
 body[data-page="conversation"] .chat-sales-section-note .chat-answer-list>li{counter-increment:sales-note;padding-left:0}
 .chat-sales-section-note .chat-answer-list>li::before{content:counter(sales-note) ". ";position:static;display:inline;width:auto;height:auto;border-radius:0;background:none;font:inherit;font-weight:400;white-space:pre}
 .font-large body[data-page="conversation"] .chat-sales-section-note .chat-answer-list>li::before{top:0}
+
+/* Shared account avatar from Figma228:1320 and232:1727. */
+.account-avatar{position:relative;display:block;flex:0 0 72px;width:72px;height:72px;overflow:hidden;border-radius:36px;background:#a6e5ed;pointer-events:none}
+.account-avatar>img{position:absolute;left:0;top:14px;display:block;max-width:none;pointer-events:none}

@@ -3398,7 +3398,7 @@ window.VoiceUnderstanding = (() => {
 
           </nav>
         </div>
-        <div class="history-footer"><div class="history-new-row"><button class="history-new">新建对话</button></div><div class="history-account"><div class="history-user"><img class="history-avatar" src="assets/account-chen-zhiyuan.png?v=20261027-small" alt="用户头像"><span>仰望厂端超级管理员</span></div><button class="history-settings" type="button" aria-label="设置"><img src="assets/history-settings.svg" alt=""></button></div></div>
+        <div class="history-footer"><div class="history-new-row"><button class="history-new">新建对话</button></div><div class="history-account"><div class="history-user"><i class="history-avatar account-avatar" role="img" aria-label="用户头像"><img src="assets/account-avatar-person.svg" width="72" height="67" alt=""></i><span>仰望厂端超级管理员</span></div><button class="history-settings" type="button" aria-label="设置"><img src="assets/history-settings.svg" alt=""></button></div></div>
       </aside><div class="overlay-status" aria-hidden="true"></div><div class="overlay-home-indicator" aria-hidden="true"></div>`;
     const feedback = document.createElement('div');
     feedback.className = 'ui-overlay feedback-overlay';
