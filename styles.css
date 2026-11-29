@@ -1391,7 +1391,7 @@ body[data-page="conversation"] .chat-thread :is(.chat-user,.chat-answer,.clarifi
 
 /* A file card always identifies the immutable output version. */
 .chat-artifact-file{overflow:hidden;background:#fff;border-radius:24px}
-.chat-artifact-file>button:first-child{display:flex;align-items:center;gap:24px;width:100%;min-height:108px;padding:12px 24px;background:#fff;text-align:left;color:#101210}
+.chat-artifact-file>button:first-child{display:flex;align-items:center;gap:24px;width:100%;min-height:116px;padding:16px 24px;background:#fff;text-align:left;color:#101210}
 .chat-artifact-file>button:first-child>img{width:40px;height:40px;flex-shrink:0}
 .chat-artifact-file>button:first-child>img:last-child{width:24px;height:24px;transform:rotate(180deg)}
 .chat-artifact-file button:disabled{color:#888}
@@ -1427,7 +1427,7 @@ body[data-page="conversation"] .chat-thread :is(.chat-user,.chat-answer,.clarifi
 .history-new-row{display:flex;justify-content:center;padding:0 24px}
 .history-new{width:auto;max-width:100%;height:80px;min-height:80px;padding:16px 100px;font-size:32px;line-height:48px;white-space:nowrap;background:#07b1c7;border-radius:60px;box-shadow:0 10px 12px rgba(7,177,199,.2)}
 .history-footer .history-account{display:flex;justify-content:space-between;align-items:center;padding:24px 32px;border-top:1px solid #f0eef3;gap:40px;background:#fff}
-.history-user{flex:1;overflow:hidden;display:flex;align-items:center;gap:12px;min-width:0;font-size:34px;font-weight:600;line-height:48px;color:#101210}
+.history-user{flex:1;overflow:hidden;display:flex;align-items:center;gap:16px;min-width:0;font-size:32px;font-weight:600;line-height:48px;color:#101210}
 .history-user>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .history-user .history-avatar{width:72px;height:72px;border-radius:36px}
 :where(html.mobile-layout) .history-panel{padding-bottom:max(24px,var(--safe-bottom,0px))}
@@ -1443,8 +1443,8 @@ body[data-page="conversation"] .conversation-materials img{width:auto;height:aut
 .chat-sales-analysis{display:flex;flex-direction:column;gap:32px;min-width:0;width:100%}
 .chat-sales-section{display:flex;flex-direction:column;gap:24px;min-width:0}
 .chat-sales-section h3{margin:0;font-size:34px;font-weight:500;line-height:46px;color:#101210;overflow-wrap:anywhere}
-.chat-sales-scope{position:relative;display:flex;flex-direction:column;gap:16px;margin:0;padding:0 0 0 20px;border:0;color:#999;font-size:26px;line-height:40px;font-weight:400;overflow-wrap:anywhere}
-.chat-sales-scope::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:url("assets/reply-scope-line.svg") center/4px 100% no-repeat}
+.chat-sales-scope{position:relative;display:flex;flex-direction:column;gap:24px;margin:0;padding:0 0 0 20px;border:0;color:#999;font-size:28px;line-height:40px;font-weight:400;overflow-wrap:anywhere}
+.chat-sales-scope::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#e1e1e1}
 .chat-sales-scope p{margin:0}.chat-sales-scope p+p{margin-top:0}
 body[data-page="conversation"] .chat-sales-section .chat-answer-list{gap:24px;padding-left:0;list-style:none}
 .chat-sales-analysis .chat-table-wrap{max-width:100%;min-width:0}
@@ -1503,7 +1503,7 @@ body[data-page="conversation"] .chat-paragraph{font-weight:400;color:#101210}
 .chat-sales-section:not(.chat-sales-section-note)>h3::before{content:counter(sales-section,cjk-ideographic) "、"}
 .chat-sales-section-note{margin-top:-8px}
 .chat-sales-section-note>h3{font-size:32px;line-height:48px}
-.chat-sales-analysis>.chat-paragraph{margin-top:-8px}
+body[data-page="conversation"] .chat-sales-analysis>.chat-paragraph{margin-top:-8px}
 .chat-sales-section:not(.chat-sales-section-note)>h3{margin-bottom:8px}
 body[data-page="conversation"] .chat-sales-analysis .chat-paragraph+.chat-paragraph{margin-top:0}
 body[data-page="conversation"] .chat-thread .chat-table-card th{height:92px;box-sizing:border-box;vertical-align:middle;font-weight:500}
@@ -1513,17 +1513,15 @@ body[data-page="conversation"] .chat-thread .chat-table-card td{vertical-align:m
 .chat-artifact-file>button:first-child small{line-height:34px}
 .font-large body[data-page="conversation"] .chat-sales-section-note>h3{font-size:38px;line-height:58px}
 
-/* List dots align to the reply text edge; wrapped lines retain their text indent. */
-body[data-page="conversation"] .chat-sales-section .chat-answer-list>li{position:relative;padding-left:40px}
-.chat-sales-section .chat-answer-list>li::before{content:"";position:absolute;left:4px;top:20px;width:8px;height:8px;border-radius:50%;background:currentColor}
-.font-large body[data-page="conversation"] .chat-sales-section .chat-answer-list>li::before{top:25px}
-
-/* Figma312:2350: note content uses50px text lines and24px item spacing. */
+/* Reuse the existing inline decimal numbering and24px list spacing. */
 body[data-page="conversation"] .chat-sales-analysis .chat-paragraph{line-height:50px}
-.chat-sales-section-note .chat-answer-list{counter-reset:sales-note}
-body[data-page="conversation"] .chat-sales-section-note .chat-answer-list>li{counter-increment:sales-note;padding-left:0}
-.chat-sales-section-note .chat-answer-list>li::before{content:counter(sales-note) ". ";position:static;display:inline;width:auto;height:auto;border-radius:0;background:none;font:inherit;font-weight:400;white-space:pre}
-.font-large body[data-page="conversation"] .chat-sales-section-note .chat-answer-list>li::before{top:0}
+.chat-sales-section .chat-answer-list{counter-reset:sales-note}
+body[data-page="conversation"] .chat-sales-section .chat-answer-list>li{counter-increment:sales-note;padding-left:0}
+.chat-sales-section .chat-answer-list>li::before{content:counter(sales-note) ". ";position:static;display:inline;width:auto;height:auto;border-radius:0;background:none;font:inherit;font-weight:400;white-space:pre}
+body[data-page="conversation"] .chat-thread .chat-answer-sales{gap:32px;padding-bottom:32px}
+.chat-sales-analysis>.chat-table-card+.chat-sales-section,
+.chat-sales-analysis>.chat-sales-section+.chat-sales-section{margin-top:8px}
+.chat-sales-analysis>.chat-sales-section+.chat-sales-scope{margin-top:-8px}
 
 /* Shared account avatar from Figma228:1320 and232:1727. */
 .account-avatar{position:relative;display:block;flex:0 0 72px;width:72px;height:72px;overflow:hidden;border-radius:36px;background:#a6e5ed;pointer-events:none}

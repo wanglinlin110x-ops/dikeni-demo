@@ -99,7 +99,7 @@ window.DemoTaskStatus = (() => {
           if(session.messages.at(-1)===message)session.context=message.reply.context;
           changed=true;
         }
-        if(owned&&message.state==='complete'&&t.unread&&viewing(live)){
+        if(owned&&['complete','failed','interrupted'].includes(message.state)&&t.unread&&viewing(live)){
           t.unread=false;const actual=live.session.messages.find(item=>item.id===message.id);if(actual?.taskStatus)actual.taskStatus.unread=false;changed=true;
         }
       }
@@ -110,11 +110,12 @@ window.DemoTaskStatus = (() => {
     const running=session.messages.some(m=>['pending','streaming'].includes(m.state));
     const unread=!running&&session.messages.some(m=>m.state==='complete'&&m.taskStatus?.unread);
     let badge=button.querySelector('.history-task-badge');
-    const failed=['failed','interrupted'].includes(session.messages.at(-1)?.state);
+    const last=session.messages.at(-1);
+    const failed=['failed','interrupted'].includes(last?.state)&&last.taskStatus?.unread===true;
     const state=running?'running':failed?'failed':unread?'unread':'';
     if(!state){badge?.remove();button.setAttribute('aria-label',session.title);return;}
     if(!badge){badge=document.createElement('span');badge.className='history-task-badge';button.append(badge);}
-    if(badge.dataset.state!==state){badge.dataset.state=state;badge.className='history-task-badge '+(running?'history-task-running':failed?'history-task-failed':'history-task-unread');badge.innerHTML=running?'<i aria-hidden="true"></i><span>进行中</span>':failed?'未完成':'';badge.setAttribute('aria-hidden','true');}
+    if(badge.dataset.state!==state){badge.dataset.state=state;badge.className='history-task-badge '+(running?'history-task-running':failed?'history-task-failed':'history-task-unread');badge.innerHTML=running?'<i aria-hidden="true"></i><span>进行中</span>':failed?'<img src="assets/response-warning-info.svg" width="32" height="32" alt="">':'';badge.setAttribute('aria-hidden','true');}
     button.setAttribute('aria-label',session.title+(running?'，正在进行中':failed?'，回答未完成':'，有未读回答'));
   }
   function poll() {
@@ -134,8 +135,8 @@ window.DemoTaskStatus = (() => {
       if(node?.lastElementChild&&node.lastElementChild.textContent!==label)node.lastElementChild.textContent=label;
     },250);
   }
-  function setFailure(message,type){message.state='failed';message.failure={type,...definitions[type]};delete message.modelRequest;if(message.taskStatus){message.taskStatus.unread=false;message.taskStatus.failedAt=Date.now();}}
-  function fail(chat,message,type){if(!['pending','streaming'].includes(message.state))return;clearTimeout(chat.timer);clearInterval(chat.taskTimer);chat.modelRun?.controller.abort();chat.modelRun=null;setFailure(message,type);chat.persist();chat.render();chat.onBusy(false);}
+  function setFailure(message,type,unread=true){message.state='failed';message.failure={type,...definitions[type]};delete message.modelRequest;if(message.taskStatus){message.taskStatus.unread=unread;message.taskStatus.failedAt=Date.now();}}
+  function fail(chat,message,type){if(!['pending','streaming'].includes(message.state))return;clearTimeout(chat.timer);clearInterval(chat.taskTimer);chat.modelRun?.controller.abort();chat.modelRun=null;setFailure(message,type,!viewing(chat));chat.persist();chat.render();chat.onBusy(false);}
   function renderFailure(message,chat){
     const f=message.failure||definitions.service;
     const severity='error';
@@ -146,7 +147,7 @@ window.DemoTaskStatus = (() => {
   }
 
 
-  function attach(chat){live=chat;chat.host.addEventListener('click',event=>{const button=event.target.closest('[data-task-retry]');if(!button||chat.busy)return;const message=chat.session.messages.find(m=>m.id===button.dataset.taskRetry);if(!message||message.state!=='failed')return;if(navigator.onLine===false){chat.onError('请恢复网络后重试');return;}delete message.failure;delete message.progress;delete message.taskStatus;message.state='pending';if(message.demoScenario)message.demoScenario.retried=true;ensure(message,chat);if(message.demoScenario){Object.assign(message.taskStatus,{duration:2600,at:[0,900,1900],labels:[message.demoScenario.retry,'正在整理查询结果...','正在组织回答...']});}else message.taskStatus.duration=0;chat.persist();chat.render();chat.finish(message);});}
+  function attach(chat){live=chat;if(viewing(chat)){let changed=false;for(const message of chat.session.messages){if(['complete','failed','interrupted'].includes(message.state)&&message.taskStatus?.unread){message.taskStatus.unread=false;changed=true}}if(changed)chat.persist();}chat.host.addEventListener('click',event=>{const button=event.target.closest('[data-task-retry]');if(!button||chat.busy)return;const message=chat.session.messages.find(m=>m.id===button.dataset.taskRetry);if(!message||message.state!=='failed')return;if(navigator.onLine===false){chat.onError('请恢复网络后重试');return;}delete message.failure;delete message.progress;delete message.taskStatus;message.state='pending';if(message.demoScenario)message.demoScenario.retried=true;ensure(message,chat);if(message.demoScenario){Object.assign(message.taskStatus,{duration:2600,at:[0,900,1900],labels:[message.demoScenario.retry,'正在整理查询结果...','正在组织回答...']});}else message.taskStatus.duration=0;chat.persist();chat.render();chat.finish(message);});}
   window.addEventListener('offline',()=>{const message=live?.session.messages.find(m=>['pending','streaming'].includes(m.state));if(message&&!live.suspended)fail(live,message,'offline');});
   setInterval(poll,500);
   return {render,start,ensure,delay,complete,reconcile,decorate,attach,fail,renderFailure,configure,intercept};
