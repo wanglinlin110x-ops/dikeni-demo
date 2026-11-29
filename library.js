@@ -491,7 +491,7 @@
   const updateEditSend=()=>{editSend.disabled=editingDocument||!editInput.value.trim();editSend.classList.toggle('is-send-ready',!editSend.disabled);editSend.style.setProperty('--send-color',editSend.disabled?'#ddd':'#07B1C7');editSend.querySelector('img').src=editSend.disabled?'assets/composer-send-disabled.svg':'assets/composer-send-enabled.svg'};
   editInput.oninput=()=>{if(previewItem)editDrafts.set(previewItem.key,editInput.value);updateEditSend()};
   editForm.onsubmit=event=>{event.preventDefault();if(editingDocument||!previewItem||!editInput.value.trim())return;editingDocument=true;updateEditSend();const key=previewItem.key;if(!editVersion(previewItem,editInput.value.trim())){editingDocument=false;updateEditSend()}else{editDrafts.delete(key);editInput.value='';editInput.blur()}};
-  window.addEventListener('pageshow',()=>{editingDocument=false;updateEditSend()});
+  window.addEventListener('pageshow',()=>{editingDocument=false;readerBack.disabled=false;updateEditSend()});
   let readerEdited=false;
 
   function fitReaderMenu(){const shell=document.querySelector('.library-shell').getBoundingClientRect(),anchor=readerMore.getBoundingClientRect(),viewport=window.visualViewport,bottom=Math.min(innerHeight,viewport?viewport.offsetTop+viewport.height:innerHeight);fileMenu.style.setProperty('--file-menu-scale',shell.width/750);fileMenu.style.width=Math.min(520*shell.width/750,shell.width-32)+'px';const bounds=fileMenu.getBoundingClientRect();fileMenu.style.left=shell.right-bounds.width-16+'px';fileMenu.style.top=Math.max(16,Math.min(anchor.bottom+8,bottom-bounds.height-16))+'px'}
@@ -538,8 +538,13 @@
     const isFile=preview.classList.contains('materials-file-page'),unwind=isFile&&readerDepth>0;
     // Closing exits the entire reading flow, including any historical-version selection.
     if(isFile){closeMenu();returnVersionsItem=undefined;versionsReaderOrigin=undefined;if(versionsDialog.open)versionsDialog.close();}
+    if(isFile&&documentReturnURL){
+      // Keep the document painted until the destination takes over; never expose the list underneath.
+      readerBack.disabled=true;
+      if(documentReturnHistory&&history.length>readerDepth+1)history.go(-(readerDepth+1));else location.replace(documentReturnURL);
+      return;
+    }
     preview.close();
-    if(isFile&&documentReturnURL){if(documentReturnHistory&&history.length>readerDepth+1)history.go(-(readerDepth+1));else location.replace(documentReturnURL);return}
     if(unwind){const depth=readerDepth;readerDepth=0;history.go(-depth)}
   };
   window.addEventListener('popstate',event=>{readerDepth=event.state?.readerDepth||0;if(preview.open&&preview.classList.contains('materials-file-page')){closeMenu();returnVersionsItem=undefined;versionsReaderOrigin=undefined;if(versionsDialog.open)versionsDialog.close();preview.close()}});preview.querySelector('.materials-download').onclick=()=>download(previewItem);
