@@ -6,6 +6,7 @@
   const isChatFlow = ['index', 'input', 'conversation'].includes(page);
   const fromRecent = page === 'conversation' && ['recent','main'].includes(new URLSearchParams(location.search).get('from'));
   let chat;
+  let draftReady=false,draftKey;
   let attachments;
   let thinking = false;
   let activeOverlay;
@@ -155,6 +156,19 @@
     }
     updateSend();
   }
+  function saveComposerDraft(){
+    if(!draftReady||!draftKey)return;
+    const input=$('.message-input');if(!input)return;
+    try{if(!input.value&&!attachments?.items.length)sessionStorage.removeItem(draftKey);else sessionStorage.setItem(draftKey,JSON.stringify({text:input.value,files:attachments?.items||[]}));}catch{/* Keep the live draft even when storage is unavailable. */}
+  }
+  function restoreComposerDraft(){
+    if(!isChatFlow)return;
+    draftKey='demo-composer-draft:'+DemoAccess.storageScope+':'+(chat?.session.id||'new');
+    const input=$('.message-input');
+    try{const saved=JSON.parse(sessionStorage.getItem(draftKey)||'null');if(saved&&input&&!input.value&&!attachments?.items.length){input.value=typeof saved.text==='string'?saved.text:'';if(Array.isArray(saved.files)&&attachments){attachments.items=saved.files.filter(file=>file&&typeof file.id==='string');attachments.render();}}}catch{}
+    draftReady=true;updateSend();
+  }
+  window.addEventListener('pagehide',saveComposerDraft);
   function updateSend() {
     const input = $('.message-input');
     const button = $('[data-name="Button - 发送消息"], [data-name="Button - 发送"]');
@@ -171,6 +185,7 @@
       if (icon && icon.getAttribute('src') !== asset) icon.src = asset;
       button.setAttribute('aria-disabled', String(!enabled && !thinking));
     }
+    saveComposerDraft();
   }
   function send() {
     const input = $('.message-input');
@@ -206,6 +221,7 @@
         if (['index', 'input'].includes(page)) ChatConversations.create({}, { requireSave: true });
         else if (['answer', 'trend', 'analysis'].includes(page)) ChatConversations.create({ network: 'wangchao', personId: 'dynasty-li', period: '2026年10月', scope: '全国门店', lastIntent: 'rank' }, { requireSave: true });
         await DemoMotion.navigate('conversation.html');
+        if(input)input.value='';
         attachments?.clear();
       }
     } catch {
@@ -254,7 +270,7 @@
     icon.replaceChildren(image);
   }
   $$('[data-name="Section - 推荐问题"] .s28').forEach(updateSuggestionIcon);
-  const suggestionPages = window.HomeReplies.pages;
+  const suggestionPages = window.HomeReplies?.pages || [[],[]];
   const homeQuestions = $$('[data-name="Section - 推荐问题"] .s28');
   const suggestionsKey = 'demo-home-recommendations-state';
   let suggestionPage = 0;
@@ -748,8 +764,10 @@
     requestAnimationFrame(()=>requestAnimationFrame(()=>{if(message){const target=$(`[data-message-id="${message[1]}"]`);target?.scrollIntoView({block:'center',behavior:'instant'});const notice=target?.nextElementSibling;if(notice?.classList.contains('chat-branch-notice')&&chat?.scroller){if(!notice.nextElementSibling)chat.scroller.scrollTop=chat.scroller.scrollHeight;else notice.scrollIntoView({block:'center',behavior:'instant'})}if(!new URLSearchParams(location.search).has('branch')){const highlight=target?.querySelector('article.chat-answer,form.clarification-card')||target;highlight?.classList.add('material-located');setTimeout(()=>highlight?.classList.remove('material-located'),1600)}}else if(resume){try{const saved=JSON.parse(sessionStorage.getItem('demo-chat-reading-position'));if(saved?.id===resume[1]&&chat?.scroller)chat.scroller.scrollTop=saved.scroll}catch{}}}));
   }
   restoreSidebar();
+  restoreComposerDraft();
   window.DemoStartup?.ready();
   window.DemoDocumentMotion?.ready();
+  window.DemoDocumentMotion?.restore();
   window.addEventListener('pageshow', event => { navigatingToChat = false; voiceInput?.cancel(false); updateSend(); fitSmallScreen(); restoreSidebar(event); });
   window.addEventListener('resize', fitSmallScreen);
   document.addEventListener('focusin', () => requestAnimationFrame(fitSmallScreen));

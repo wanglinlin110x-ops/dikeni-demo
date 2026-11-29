@@ -823,6 +823,7 @@ window.ChatConversations = (() => {
       if(action==='artifact-history'){location.assign('library.html?conversation='+encodeURIComponent(this.session.id)+'&versions='+encodeURIComponent(button.dataset.materialKey)+'#files');return}
       if(action==='material-preview'){
         const file=Boolean(button.closest('.chat-reply-files')),returnTo=location.pathname+location.search+location.hash;
+        if(file&&message?.reply?.libraryFiles?.some(item=>item.key===button.dataset.materialKey&&ArtifactVersions.isDeleted(item))){this.onError('这个版本已删除，请查看其他版本');return;}
         if(file&&this.scroller){try{sessionStorage.setItem('demo-turn-reading-'+this.session.id,JSON.stringify({scroll:this.scroller.scrollTop}))}catch{}}
         const destination='library.html?conversation='+encodeURIComponent(this.session.id)+'&preview='+encodeURIComponent(button.dataset.materialKey)+(file?'&from=chat&returnTo='+encodeURIComponent(returnTo)+'#files':'#images');
         if(file&&window.DemoDocumentMotion){DemoDocumentMotion.open(destination);return;}location.assign(destination);return;

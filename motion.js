@@ -48,7 +48,7 @@ window.DemoMotion = (() => {
   // Native edge/back gestures follow the product hierarchy, not previously visited examples.
   if (!documentEditEntry && document.body.dataset.page !== 'workbench' && matchMedia('(pointer: coarse)').matches) {
     const guard = () => history.pushState({ demoBackGuard: true }, '', location.href);
-    history.replaceState({ demoBackBase: true }, '', location.href);
+    history.replaceState({ ...history.state, demoBackBase: true, documentLayer:false }, '', location.href);
     guard();
     window.addEventListener('popstate', () => { guard(); back(); });
   }

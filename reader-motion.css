@@ -1,8 +1,13 @@
 /* A clipped, transparent host; no modal backdrop or page-transition snapshot. */
 .document-layer{position:fixed;z-index:10000;overflow:hidden;isolation:isolate;background:transparent}
-.document-layer-frame{display:block;width:100%;height:100%;border:0;background:#fff;visibility:hidden;transform:translateY(100%)}
+.document-layer-frame{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:100%;max-height:none;max-width:none;margin:0;padding:0;border:0;background:#fff;visibility:hidden;transform:translateY(100%)}
 .document-layer-error{position:fixed;z-index:10001;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:12px;background:#202a2d;color:white;font:16px/24px sans-serif}
 html.reader-embedded,html.reader-embedded body{margin:0;padding:0;background:#fff;min-height:0;height:100%;overflow:hidden}
-html.reader-embedded .library-shell{width:100%;height:100dvh;min-height:0;margin:0;padding:0}
+html.reader-embedded .library-shell{width:100%;height:100%;min-height:0;max-height:none;margin:0;padding:0}
 html.reader-embedded .library-shell>.library-status,html.reader-embedded .library-home{display:none}
-html.reader-embedded .materials-file-page{top:0;height:100%;--reader-system-top:0px!important}
+html.reader-embedded .materials-preview.materials-file-page{inset:0;width:100%;height:100%;max-height:none;--reader-system-top:0px!important}
+
+/* Reader URLs must never paint the library route beneath document content. */
+html:is(.reader-embedded,.reader-entry) .library-shell>:is(.library-header,.library-tabs,#library-content,.library-search-footer,.library-home){display:none!important}
+
+html.reader-restoring .design-screen>:first-child{visibility:hidden}

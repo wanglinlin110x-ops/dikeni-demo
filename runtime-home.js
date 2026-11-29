@@ -104,7 +104,7 @@ window.DemoMotion = (() => {
   // Native edge/back gestures follow the product hierarchy, not previously visited examples.
   if (!documentEditEntry && document.body.dataset.page !== 'workbench' && matchMedia('(pointer: coarse)').matches) {
     const guard = () => history.pushState({ demoBackGuard: true }, '', location.href);
-    history.replaceState({ demoBackBase: true }, '', location.href);
+    history.replaceState({ ...history.state, demoBackBase: true, documentLayer:false }, '', location.href);
     guard();
     window.addEventListener('popstate', () => { guard(); back(); });
   }
@@ -1978,10 +1978,14 @@ window.DemoTaskStatus = (() => {
     return result('topic',['正在理解'+(user?.reference?'引用内容与当前问题':'你的问题')+'...',subject?'正在整理“'+subject+'”相关内容...':'正在整理当前问题的相关内容...','正在组织回答...']);
   }
   function ensure(message,chat) {
-    if(message.taskStatus?.version===3&&(message.taskStatus.profileRevision===2||message.demoScenario))return message.taskStatus;
+    if(message.taskStatus?.version===3&&(message.taskStatus.profileRevision===2||message.demoScenario)){
+      const task=message.taskStatus;
+      if(!message.demoScenario&&task.duration>4000){task.duration=task.category==='rank'?3000:task.category==='policy'?3500:task.category?.startsWith('sales-document')?3200:4000;task.at=task.labels.map((_,i)=>Math.round(task.duration*i/task.labels.length));}
+      return task;
+    }
     const selected=profile(message,chat),text=question(message,chat)?.text||'';
     const trend=/近\s*[6六]\s*个?月.*(?:销量|趋势)|近.*销量趋势/.test(text);
-    const duration=message.voiceReply?0:selected.key.startsWith('sales-document')?3200:message.reply?.artifactReply?550:trend?50000:selected.key==='policy'?16000:selected.key==='rank'?12000:8500;
+    const duration=message.voiceReply?0:selected.key.startsWith('sales-document')?3200:message.reply?.artifactReply?550:trend?4000:selected.key==='policy'?3500:selected.key==='rank'?3000:1800;
     const labels=message.regeneration?selected.labels.map((label,i)=>i===0?(selected.key.startsWith('sales-document')?label.replace(/^正在/,'正在重新'):'正在重新整理'+(selected.key==='document'?'文档修改要求':'当前问题与已有条件')+'...'):label):selected.labels;
     const t=message.taskStatus?.version===3?message.taskStatus:{version:3,startedAt:Date.now(),duration,unread:false};
     Object.assign(t,{profileRevision:2,category:selected.key,labels,at:labels.map((_,i)=>Math.round(t.duration*i/labels.length))});
@@ -2915,6 +2919,7 @@ window.ChatConversations = (() => {
       if(action==='artifact-history'){location.assign('library.html?conversation='+encodeURIComponent(this.session.id)+'&versions='+encodeURIComponent(button.dataset.materialKey)+'#files');return}
       if(action==='material-preview'){
         const file=Boolean(button.closest('.chat-reply-files')),returnTo=location.pathname+location.search+location.hash;
+        if(file&&message?.reply?.libraryFiles?.some(item=>item.key===button.dataset.materialKey&&ArtifactVersions.isDeleted(item))){this.onError('这个版本已删除，请查看其他版本');return;}
         if(file&&this.scroller){try{sessionStorage.setItem('demo-turn-reading-'+this.session.id,JSON.stringify({scroll:this.scroller.scrollTop}))}catch{}}
         const destination='library.html?conversation='+encodeURIComponent(this.session.id)+'&preview='+encodeURIComponent(button.dataset.materialKey)+(file?'&from=chat&returnTo='+encodeURIComponent(returnTo)+'#files':'#images');
         if(file&&window.DemoDocumentMotion){DemoDocumentMotion.open(destination);return;}location.assign(destination);return;
@@ -3092,6 +3097,7 @@ window.VoiceUnderstanding = (() => {
   const isChatFlow = ['index', 'input', 'conversation'].includes(page);
   const fromRecent = page === 'conversation' && ['recent','main'].includes(new URLSearchParams(location.search).get('from'));
   let chat;
+  let draftReady=false,draftKey;
   let attachments;
   let thinking = false;
   let activeOverlay;
@@ -3241,6 +3247,19 @@ window.VoiceUnderstanding = (() => {
     }
     updateSend();
   }
+  function saveComposerDraft(){
+    if(!draftReady||!draftKey)return;
+    const input=$('.message-input');if(!input)return;
+    try{if(!input.value&&!attachments?.items.length)sessionStorage.removeItem(draftKey);else sessionStorage.setItem(draftKey,JSON.stringify({text:input.value,files:attachments?.items||[]}));}catch{/* Keep the live draft even when storage is unavailable. */}
+  }
+  function restoreComposerDraft(){
+    if(!isChatFlow)return;
+    draftKey='demo-composer-draft:'+DemoAccess.storageScope+':'+(chat?.session.id||'new');
+    const input=$('.message-input');
+    try{const saved=JSON.parse(sessionStorage.getItem(draftKey)||'null');if(saved&&input&&!input.value&&!attachments?.items.length){input.value=typeof saved.text==='string'?saved.text:'';if(Array.isArray(saved.files)&&attachments){attachments.items=saved.files.filter(file=>file&&typeof file.id==='string');attachments.render();}}}catch{}
+    draftReady=true;updateSend();
+  }
+  window.addEventListener('pagehide',saveComposerDraft);
   function updateSend() {
     const input = $('.message-input');
     const button = $('[data-name="Button - 发送消息"], [data-name="Button - 发送"]');
@@ -3257,6 +3276,7 @@ window.VoiceUnderstanding = (() => {
       if (icon && icon.getAttribute('src') !== asset) icon.src = asset;
       button.setAttribute('aria-disabled', String(!enabled && !thinking));
     }
+    saveComposerDraft();
   }
   function send() {
     const input = $('.message-input');
@@ -3292,6 +3312,7 @@ window.VoiceUnderstanding = (() => {
         if (['index', 'input'].includes(page)) ChatConversations.create({}, { requireSave: true });
         else if (['answer', 'trend', 'analysis'].includes(page)) ChatConversations.create({ network: 'wangchao', personId: 'dynasty-li', period: '2026年10月', scope: '全国门店', lastIntent: 'rank' }, { requireSave: true });
         await DemoMotion.navigate('conversation.html');
+        if(input)input.value='';
         attachments?.clear();
       }
     } catch {
@@ -3340,7 +3361,7 @@ window.VoiceUnderstanding = (() => {
     icon.replaceChildren(image);
   }
   $$('[data-name="Section - 推荐问题"] .s28').forEach(updateSuggestionIcon);
-  const suggestionPages = window.HomeReplies.pages;
+  const suggestionPages = window.HomeReplies?.pages || [[],[]];
   const homeQuestions = $$('[data-name="Section - 推荐问题"] .s28');
   const suggestionsKey = 'demo-home-recommendations-state';
   let suggestionPage = 0;
@@ -3834,8 +3855,10 @@ window.VoiceUnderstanding = (() => {
     requestAnimationFrame(()=>requestAnimationFrame(()=>{if(message){const target=$(`[data-message-id="${message[1]}"]`);target?.scrollIntoView({block:'center',behavior:'instant'});const notice=target?.nextElementSibling;if(notice?.classList.contains('chat-branch-notice')&&chat?.scroller){if(!notice.nextElementSibling)chat.scroller.scrollTop=chat.scroller.scrollHeight;else notice.scrollIntoView({block:'center',behavior:'instant'})}if(!new URLSearchParams(location.search).has('branch')){const highlight=target?.querySelector('article.chat-answer,form.clarification-card')||target;highlight?.classList.add('material-located');setTimeout(()=>highlight?.classList.remove('material-located'),1600)}}else if(resume){try{const saved=JSON.parse(sessionStorage.getItem('demo-chat-reading-position'));if(saved?.id===resume[1]&&chat?.scroller)chat.scroller.scrollTop=saved.scroll}catch{}}}));
   }
   restoreSidebar();
+  restoreComposerDraft();
   window.DemoStartup?.ready();
   window.DemoDocumentMotion?.ready();
+  window.DemoDocumentMotion?.restore();
   window.addEventListener('pageshow', event => { navigatingToChat = false; voiceInput?.cancel(false); updateSend(); fitSmallScreen(); restoreSidebar(event); });
   window.addEventListener('resize', fitSmallScreen);
   document.addEventListener('focusin', () => requestAnimationFrame(fitSmallScreen));

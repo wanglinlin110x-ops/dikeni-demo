@@ -44,10 +44,14 @@ window.DemoTaskStatus = (() => {
     return result('topic',['正在理解'+(user?.reference?'引用内容与当前问题':'你的问题')+'...',subject?'正在整理“'+subject+'”相关内容...':'正在整理当前问题的相关内容...','正在组织回答...']);
   }
   function ensure(message,chat) {
-    if(message.taskStatus?.version===3&&(message.taskStatus.profileRevision===2||message.demoScenario))return message.taskStatus;
+    if(message.taskStatus?.version===3&&(message.taskStatus.profileRevision===2||message.demoScenario)){
+      const task=message.taskStatus;
+      if(!message.demoScenario&&task.duration>4000){task.duration=task.category==='rank'?3000:task.category==='policy'?3500:task.category?.startsWith('sales-document')?3200:4000;task.at=task.labels.map((_,i)=>Math.round(task.duration*i/task.labels.length));}
+      return task;
+    }
     const selected=profile(message,chat),text=question(message,chat)?.text||'';
     const trend=/近\s*[6六]\s*个?月.*(?:销量|趋势)|近.*销量趋势/.test(text);
-    const duration=message.voiceReply?0:selected.key.startsWith('sales-document')?3200:message.reply?.artifactReply?550:trend?50000:selected.key==='policy'?16000:selected.key==='rank'?12000:8500;
+    const duration=message.voiceReply?0:selected.key.startsWith('sales-document')?3200:message.reply?.artifactReply?550:trend?4000:selected.key==='policy'?3500:selected.key==='rank'?3000:1800;
     const labels=message.regeneration?selected.labels.map((label,i)=>i===0?(selected.key.startsWith('sales-document')?label.replace(/^正在/,'正在重新'):'正在重新整理'+(selected.key==='document'?'文档修改要求':'当前问题与已有条件')+'...'):label):selected.labels;
     const t=message.taskStatus?.version===3?message.taskStatus:{version:3,startedAt:Date.now(),duration,unread:false};
     Object.assign(t,{profileRevision:2,category:selected.key,labels,at:labels.map((_,i)=>Math.round(t.duration*i/labels.length))});
