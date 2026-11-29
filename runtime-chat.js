@@ -1543,12 +1543,10 @@ window.DemoTaskStatus = (() => {
   function fail(chat,message,type){if(!['pending','streaming'].includes(message.state))return;clearTimeout(chat.timer);clearInterval(chat.taskTimer);chat.modelRun?.controller.abort();chat.modelRun=null;setFailure(message,type);chat.persist();chat.render();chat.onBusy(false);}
   function renderFailure(message,chat){
     const f=message.failure||definitions.service;
-    const type=f.type||'service';
     const severity='error';
-    const symbol=type==='timeout'?'<path d="M12 7.5V12l3 1.5"/>':'<path d="M12 7.5v5M12 16v.01"/>';
-    const icon=`<svg class="response-failure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/>${symbol}</svg>`;
-    const retryIcon='<svg class="response-retry-icon" width="32" height="32" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.5 6a5.5 5.5 0 1 0 0 4"/><path d="M13.5 2.5V6H10"/></svg>';
-    const retryLabel=type==='timeout'?'重新汇总':type==='empty'?'重新查询':'重试';
+    const icon='<img class="response-failure-icon" src="assets/response-warning-info.svg" width="40" height="40" alt="" aria-hidden="true">';
+    const retryIcon='<img class="response-retry-icon" src="assets/response-regenerate.svg" width="38" height="38" alt="" aria-hidden="true">';
+    const retryLabel='重新生成';
     return `<div class="chat-response" data-message-id="${escape(message.id)}" data-generation-state="failed">${message.progress>0?chat.renderReply(message):''}<section class="response-failure" data-severity="${severity}" role="status"><div class="response-failure-heading">${icon}<p class="response-failure-title">${escape(f.title)}</p></div><div class="response-failure-content"><p class="response-failure-description">${escape(f.text)}</p><button type="button" data-task-retry="${escape(message.id)}">${retryIcon}<span>${retryLabel}</span></button></div></section></div>`;
   }
 
