@@ -409,7 +409,11 @@
   }
   let readerDepth=history.state?.readerDepth||0;
   const readerHistoryState=extra=>({...history.state,...extra,...(documentReturnURL?{readerReturnURL:documentReturnURL,readerDepth}:{} )});
-  if(documentReturnURL)history.replaceState(readerHistoryState({}), '',location.href);
+  if(documentReturnURL){
+    history.replaceState(readerHistoryState({}), '',location.href);
+    // Reading from a conversation supersedes an older return-to-sidebar intent.
+    try{const saved=JSON.parse(sessionStorage.getItem('demo-sidebar-return'));if(saved?.page==='conversation.html')sessionStorage.removeItem('demo-sidebar-return')}catch{}
+  }
   const node = (tag, className, text) => {const el=document.createElement(tag);el.className=className;if(text)el.textContent=text;return el};
   function message(title, detail) {const p=node('p','library-message');p.append(node('strong','',title),document.createTextNode(detail));content.append(p)}
   function openChat(item,button){
@@ -531,12 +535,14 @@
       else body.append(node('p','library-message','暂不支持预览此文件，可下载后查看。'));
     }catch{if(token===previewToken)body.append(node('p','library-message','资料暂时无法读取，请重新添加。'))}}
   preview.querySelector('.materials-close').onclick=()=>{
-    const isFile=preview.classList.contains('materials-file-page'),fromVersions=Boolean(returnVersionsItem),unwind=isFile&&history.state?.filePreview;
+    const isFile=preview.classList.contains('materials-file-page'),unwind=isFile&&readerDepth>0;
+    // Closing exits the entire reading flow, including any historical-version selection.
+    if(isFile){closeMenu();returnVersionsItem=undefined;versionsReaderOrigin=undefined;if(versionsDialog.open)versionsDialog.close();}
     preview.close();
-    if(isFile&&documentReturnURL&&!fromVersions){if(documentReturnHistory&&history.length>readerDepth+1)history.go(-(readerDepth+1));else location.replace(documentReturnURL);return}
-    if(unwind){readerDepth=Math.max(0,readerDepth-1);history.back()}
+    if(isFile&&documentReturnURL){if(documentReturnHistory&&history.length>readerDepth+1)history.go(-(readerDepth+1));else location.replace(documentReturnURL);return}
+    if(unwind){const depth=readerDepth;readerDepth=0;history.go(-depth)}
   };
-  window.addEventListener('popstate',event=>{readerDepth=event.state?.readerDepth||0;if(preview.open&&preview.classList.contains('materials-file-page')){closeMenu();preview.close()}});preview.querySelector('.materials-download').onclick=()=>download(previewItem);
+  window.addEventListener('popstate',event=>{readerDepth=event.state?.readerDepth||0;if(preview.open&&preview.classList.contains('materials-file-page')){closeMenu();returnVersionsItem=undefined;versionsReaderOrigin=undefined;if(versionsDialog.open)versionsDialog.close();preview.close()}});preview.querySelector('.materials-download').onclick=()=>download(previewItem);
   preview.addEventListener('close',()=>{fileSurfaceInert?.forEach(([n,inert])=>n.inert=inert);fileSurfaceInert=undefined;if(preview.classList.contains('materials-file-page')){const url=new URL(location.href);url.searchParams.delete('preview');history.replaceState(readerHistoryState({filePreview:false}),'',url)}previewToken++;previewItem=undefined;previewURLs.splice(0).forEach(url=>URL.revokeObjectURL(url));if(readerEdited){const origin=returnVersionsItem;readerEdited=false;render();returnVersionsItem=origin}if(returnVersionsItem){const item=returnVersionsItem;returnVersionsItem=undefined;if(versionsReaderOrigin)openPreview(versionsReaderOrigin,false);showVersions(item)}});
   preview.addEventListener('click',event=>{if(event.target===preview){const r=preview.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)preview.close()}});
   function bindMenu(item,button,onOpen=()=>openPreview(item)){let suppressClick=false;if(item.type&&!item.type.startsWith('image/'))button.resetMaterialPress=()=>{suppressClick=false};
