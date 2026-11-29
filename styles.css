@@ -1443,12 +1443,13 @@ body[data-page="conversation"] .conversation-materials img{width:auto;height:aut
 .chat-sales-analysis{display:flex;flex-direction:column;gap:32px;min-width:0;width:100%}
 .chat-sales-section{display:flex;flex-direction:column;gap:24px;min-width:0}
 .chat-sales-section h3{margin:0;font-size:34px;font-weight:500;line-height:46px;color:#101210;overflow-wrap:anywhere}
-.chat-sales-scope{margin:0;padding:0 0 0 24px;border-left:3px solid #d4d4d4;color:#777;font-size:28px;line-height:40px;overflow-wrap:anywhere}
-.chat-sales-scope p{margin:0}.chat-sales-scope p+p{margin-top:24px}
+.chat-sales-scope{position:relative;display:flex;flex-direction:column;gap:16px;margin:0;padding:0 0 0 20px;border:0;color:#999;font-size:26px;line-height:40px;font-weight:400;overflow-wrap:anywhere}
+.chat-sales-scope::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:url("assets/reply-scope-line.svg") center/4px 100% no-repeat}
+.chat-sales-scope p{margin:0}.chat-sales-scope p+p{margin-top:0}
 body[data-page="conversation"] .chat-sales-section .chat-answer-list{gap:24px;padding-left:0;list-style:none}
 .chat-sales-analysis .chat-table-wrap{max-width:100%;min-width:0}
 .font-large body[data-page="conversation"] .chat-sales-section h3{font-size:38px;line-height:58px}
-.font-large body[data-page="conversation"] .chat-sales-scope{font-size:30px;line-height:46px}
+.font-large body[data-page="conversation"] .chat-sales-scope{font-size:32px;line-height:48px}
 
 .chat-answer-sales>h2+.chat-paragraph{margin-top:0}
 
