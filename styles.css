@@ -1291,13 +1291,13 @@ body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-paragraph{
 body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-paragraph strong{font-weight:400}
 .chat-target-progress{display:flex;flex-direction:column;gap:24px;width:100%;margin:0;padding:0;background:transparent}
 .chat-target-progress>h3{margin:0;font-size:36px;line-height:56px;font-weight:500;color:#101210}
-.chat-target-progress>.chat-target-percentage{font-size:80px;line-height:80px;font-weight:500;color:#101210}
+.chat-target-progress>.chat-target-percentage{font-size:72px;line-height:80px;font-weight:500;color:#101210}
 body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-sales-scope{padding-left:24px;border-left:3px solid #d4d4d4;color:#777;font-size:28px;line-height:40px}
 body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-sales-scope::before{display:none}
 body[data-page="conversation"] .chat-thread .chat-answer.chat-answer-target>.chat-source-disclosure{margin-top:-8px}
 .font-large body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-paragraph{font-size:38px;line-height:58px}
 .font-large .chat-target-progress>h3{font-size:42px;line-height:64px}
-.font-large .chat-target-progress>.chat-target-percentage{font-size:88px;line-height:96px}
+.font-large .chat-target-progress>.chat-target-percentage{font-size:80px;line-height:96px}
 .font-large body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-sales-scope{font-size:32px;line-height:48px}
 
 /* Library entry shares the primary history row geometry (750px design canvas). */
