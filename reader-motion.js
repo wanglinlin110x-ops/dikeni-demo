@@ -27,10 +27,16 @@ window.DemoDocumentMotion=(()=>{
   }
   function fitLayer(){
     if(!layer)return;
-    const box=layer.shell.getBoundingClientRect(),status=layer.shell.querySelector('.system-status-bar'),statusHeight=status?.getBoundingClientRect().height||0,top=box.top+statusHeight,height=Math.max(0,box.bottom-top);
-    Object.assign(layer.host.style,{left:box.left+'px',top:top+'px',width:box.width+'px',height:height+'px'});
+    const mobile=document.documentElement.classList.contains('mobile-layout')&&matchMedia('(max-width:900px)').matches;
+    const viewport=window.visualViewport;
+    const shellBox=layer.shell.getBoundingClientRect(),status=layer.shell.querySelector('.system-status-bar');
+    const top=mobile?(viewport?.offsetTop||0):shellBox.top+(status?.getBoundingClientRect().height||0);
+    const left=mobile?(viewport?.offsetLeft||0):shellBox.left;
+    const width=mobile?(viewport?.width||innerWidth):shellBox.width;
+    const height=mobile?(viewport?.height||innerHeight):Math.max(0,shellBox.bottom-top);
+    Object.assign(layer.host.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
     // Explicit iframe dimensions avoid an intrinsic/replaced-element height exposing the chat footer.
-    Object.assign(layer.frame.style,{width:box.width+'px',height:height+'px'});
+    Object.assign(layer.frame.style,{width:width+'px',height:height+'px'});
   }
   async function dismiss(nextURL){
     const current=layer;if(!current||current.closing)return;current.closing=true;
@@ -59,7 +65,8 @@ window.DemoDocumentMotion=(()=>{
     if(data.type==='navigate'&&!current.closing){const url=new URL(data.href,location.href);if(url.origin!==location.origin)return;current.nextURL=url.href;if(history.state?.documentLayer)history.back();else dismiss(url.href);}
   });
   window.addEventListener('popstate',event=>{if(layer&&!history.state?.documentLayer){event.stopImmediatePropagation();dismiss(layer.nextURL);}else if(!layer&&history.state?.documentLayer&&history.state.documentLayerURL){event.stopImmediatePropagation();open(history.state.documentLayerURL,false);}},{capture:true});
-  window.addEventListener('resize',fitLayer);window.visualViewport?.addEventListener('resize',fitLayer);
+  window.addEventListener('resize',fitLayer);window.addEventListener('scroll',fitLayer,{passive:true});
+  window.visualViewport?.addEventListener('resize',fitLayer);window.visualViewport?.addEventListener('scroll',fitLayer);
   window.addEventListener('keydown',event=>{if(event.key==='Escape'&&layer&&!layer.closing){if(history.state?.documentLayer)history.back();else dismiss();}});
   return{open,ready,remember,restore,run,embedded,closeEmbedded:()=>send('close'),navigate:href=>embedded?send('navigate',{href}):location.assign(href),busy:()=>localBusy,leaving:()=>false};
 })();
