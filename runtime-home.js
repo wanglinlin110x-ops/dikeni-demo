@@ -2423,8 +2423,7 @@ window.ChatConversations = (() => {
       <section class="chat-lead-primary"><h3>${escape(summary.heading)}</h3><strong class="chat-lead-rate">${escape(summary.rate)}</strong>
       <blockquote class="chat-lead-scope"><p>统计周期：${escape(summary.period)}</p><p>指标口径：${escape(summary.formula)}</p></blockquote></section>
       ${summary.recent.length?`<section class="chat-lead-recent"><h3>近期线索转订率</h3><div class="chat-lead-windows">${summary.recent.map(window=>`<div class="chat-lead-window"><div class="chat-lead-window-label"><span>${escape(window.label)}</span><details class="chat-lead-window-help"><summary aria-label="${escape(window.label)}统计说明">${info}</summary><p>${escape(window.dates)}，有效线索${escape(window.leads.toLocaleString('zh-CN'))}条，大订订单${escape(window.orders.toLocaleString('zh-CN'))}笔。</p></details></div><strong>${metricMarkup(window.rate)}</strong><p class="chat-lead-window-dates">${escape(window.dates)}</p></div>`).join('')}</div></section>`:''}
-      <div class="chat-lead-disclosures"><details class="chat-lead-disclosure"><summary>${info}<span>统计规则</span>${chevron}</summary><dl><dt>默认范围：</dt><dd>${escape(summary.defaults)}</dd><dt>适用条件：</dt><dd>${escape(summary.conditions)}</dd></dl></details>
-      <details class="chat-lead-disclosure"><summary><img src="assets/cff1a.svg" alt=""><span>数据来源</span>${chevron}</summary><dl><dt>数据来源：</dt><dd>${escape(summary.source)}</dd></dl></details></div>`;
+      <div class="chat-lead-disclosures"><details class="chat-lead-disclosure"><summary><img src="assets/cff1a.svg" alt=""><span>数据来源</span>${chevron}</summary><dl><dt>数据来源：</dt><dd>${escape(summary.source)}</dd></dl></details></div>`;
   }
   const metricLabelMarkup = value => String(value).split(/(\d+日)/).map(part => /^\d+日$/.test(part) ? `<span class="metric-label-token">${escape(part)}</span>` : escape(part)).join('');
   const metricMarkup = value => {
