@@ -74,6 +74,15 @@ window.ChatConversations = (() => {
     const notes=[scope?`统计范围：${scope}；单位：${unit}。`:'',updated?`更新时间：${updated}`:''].filter(Boolean);
     return `<section class="chat-target-progress" aria-label="${escape(card.label)}"><h3>${escape(card.label)}</h3><strong class="chat-target-percentage">${escape((card.value/card.target*100).toFixed(1))}%</strong><div class="chat-metrics"><div><span>目标</span><strong>${escape(card.target)}</strong></div><div><span>已完成</span><strong>${escape(card.value)}</strong></div><div data-metric-kind="${delta>0?'change':'value'}"><span>${delta>=0?'超额完成':'待完成'}</span><strong>${escape(Math.abs(delta))}</strong></div></div></section>${salesScopeMarkup(notes)}`;
   }
+  function leadSummaryMarkup(summary){
+    const info='<img src="assets/settings-about-outline.svg" alt="">',chevron='<img class="chat-lead-chevron" src="assets/289e6.svg" alt="">';
+    return `<p class="chat-paragraph chat-lead-summary">${escape(summary.summary)}</p>
+      <section class="chat-lead-primary"><h3>${escape(summary.heading)}</h3><strong class="chat-lead-rate">${escape(summary.rate)}</strong>
+      <blockquote class="chat-lead-scope"><p>统计周期：${escape(summary.period)}</p><p>指标口径：${escape(summary.formula)}</p></blockquote></section>
+      ${summary.recent.length?`<section class="chat-lead-recent"><h3>近期线索转订率</h3><div class="chat-lead-windows">${summary.recent.map(window=>`<div class="chat-lead-window"><div class="chat-lead-window-label"><span>${escape(window.label)}</span><details class="chat-lead-window-help"><summary aria-label="${escape(window.label)}统计说明">${info}</summary><p>${escape(window.dates)}，有效线索${escape(window.leads.toLocaleString('zh-CN'))}条，大订订单${escape(window.orders.toLocaleString('zh-CN'))}笔。</p></details></div><strong>${metricMarkup(window.rate)}</strong><p class="chat-lead-window-dates">${escape(window.dates)}</p></div>`).join('')}</div></section>`:''}
+      <div class="chat-lead-disclosures"><details class="chat-lead-disclosure"><summary>${info}<span>统计规则</span>${chevron}</summary><dl><dt>默认范围：</dt><dd>${escape(summary.defaults)}</dd><dt>适用条件：</dt><dd>${escape(summary.conditions)}</dd></dl></details>
+      <details class="chat-lead-disclosure"><summary><img src="assets/cff1a.svg" alt=""><span>数据来源</span>${chevron}</summary><dl><dt>数据来源：</dt><dd>${escape(summary.source)}</dd></dl></details></div>`;
+  }
   const metricLabelMarkup = value => String(value).split(/(\d+日)/).map(part => /^\d+日$/.test(part) ? `<span class="metric-label-token">${escape(part)}</span>` : escape(part)).join('');
   const metricMarkup = value => {
     const percent = String(value).match(/^([+-]?)(\d+(?:\.\d+)?)(%)$/);
@@ -120,9 +129,9 @@ window.ChatConversations = (() => {
             message.disliked = !message.liked && Boolean(feedback?.reasons?.length || feedback?.comment?.trim());
           });
           window.ArtifactVersions?.stamp(session);
-          // A migrated ranking may have a new winner; followups must use the displayed identity.
+          // Follow-ups must use the displayed identity and snapshot after a reply migration.
           const last = session.messages.at(-1);
-          if (last?.state === 'complete' && last.reply?.context?.lastIntent === 'rank') session.context = { ...last.reply.context };
+          if (last?.state === 'complete' && (last.reply?.context?.lastIntent === 'rank'||last.reply?.leadConversionReply)) session.context = { ...last.reply.context };
         });
         if(window.DemoTaskStatus?.reconcile(data))write(data);
         return data;
@@ -334,7 +343,7 @@ window.ChatConversations = (() => {
       this.session.messages.push({ id: id(), role: 'user', text, ...(reference?{reference}:{}), ...(voice ? { inputSource: 'voice', voice } : {}), ...(attachments.length ? { attachments } : {}) });
       const directVoice = window.VoiceUnderstanding?.canAnswerDirectly(voice, response);
       const message = { id: id(), role: 'assistant', reply: response, state: 'pending', ...(voice ? { voiceReply: true } : {}),
-        ...(!attachments.length && !response.homeReply && !directVoice && window.DemoUnderstanding?.enabled ? { modelRequest: { text, context: responseContext, ...(reference?{reference}:{} ) } } : {}) };
+        ...(!attachments.length && !response.homeReply && !response.leadConversionReply && !directVoice && window.DemoUnderstanding?.enabled ? { modelRequest: { text, context: responseContext, ...(reference?{reference}:{} ) } } : {}) };
       this.session.messages.push(message);
       window.DemoTaskStatus?.ensure(message,this);
       window.DemoTaskStatus?.configure(message,this);
@@ -577,10 +586,19 @@ window.ChatConversations = (() => {
         <fieldset ${message.resolved ? 'disabled' : ''}><legend>${escape(r.question)}</legend><p class="clarification-hint">${escape(r.multiple ? '请选择两款车型，选满后自动发送；也可以直接输入需要对比的车型。' : r.hint)}</p>
         <div class="clarification-options">${r.options.map(text => `<button type="button" data-chat-action="select" aria-pressed="false">${escape(text)}</button>`).join('')}</div>
         ${message.resolved ? '<p class="clarification-resolved">已补充 / 已继续对话</p>' : ''}</fieldset></form>`;
+      const actionsMarkup = `<div class="chat-answer-actions" data-name="AnswerActions" data-current="${message === this.session.messages.findLast(item=>item.role==='assistant')}" ${message.state==='complete'&&message===this.session.messages.findLast(item=>item.role==='assistant')?'':'hidden'}>
+          <button data-chat-action="copy" aria-label="复制回答"><img src="assets/conversation-1dd93.svg" alt=""></button>
+          <button data-chat-action="like" aria-label="赞同回答" aria-pressed="${Boolean(message.liked)}"><img src="assets/${message.liked ? 'feedback-selected.svg' : 'conversation-47792.svg'}" alt=""></button>
+          <button data-chat-action="dislike" aria-label="不满意" aria-pressed="${Boolean(message.disliked)}"><img src="assets/${message.disliked ? 'feedback-selected.svg' : 'conversation-47792.svg'}" alt=""></button>
+          <button data-chat-action="share" aria-label="分享回答"><img src="assets/conversation-f917c.svg" alt=""></button>
+          <button data-chat-action="more" aria-label="更多操作" aria-haspopup="dialog" aria-expanded="false"><img src="assets/reply-more.svg" alt=""></button>
+          <button data-chat-action="regenerate" aria-label="重新生成回答" ${this.busy ? 'disabled' : ''}><img src="assets/conversation-0a9d0.svg" alt=""></button>
+        </div>`;
+      if(r.leadSummary)return `<article tabindex="0" class="chat-answer chat-answer-lead" data-name="Article" aria-label="${escape(r.title)}">${leadSummaryMarkup(r.leadSummary)}${actionsMarkup}</article>`;
       const rawTableMarkup = r.rows && !r.profile ? `<div class="chat-table-wrap${r.artifactReply&&r.headers.length>3?' artifact-table-wide':''}"><table><thead><tr>${r.headers.map(text => `<th>${escape(text)}</th>`).join('')}</tr></thead><tbody>${r.rows.map(row => `<tr>${row.map(text => `<td>${/^[-+]?\d+(?:[,.]\d+)*%?$/.test(String(text)) ? `<strong>${escape(text)}</strong>` : emphasisMarkup(text, r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
       const explanation=r.salesAnalysis?salesNotes(r.salesAnalysis):null;
       const tableMarkup=r.salesAnalysis&&rawTableMarkup?`<section class="chat-table-card" aria-label="月度零售销量表格"><div class="chat-table-toolbar"><span>表格</span><div><button type="button" data-chat-action="table-copy" aria-label="复制表格"><img src="assets/96cd7.svg" alt=""></button><button type="button" data-chat-action="table-expand" aria-label="展开表格"><img src="assets/table-expand.svg" alt=""></button></div></div>${rawTableMarkup}</section>`:rawTableMarkup;
-      return `<article tabindex="0" class="chat-answer${r.progressCard?' chat-answer-target':''}${r.salesAnalysis?' chat-answer-sales':''}${r.artifactReply?' chat-answer-artifact':''}${r.context?.homeScenario?.key==='hanChampion'?' chat-answer-han':''}${r.unavailable ? ' chat-answer-unavailable' : ''}${r.profile ? ' chat-answer-champion' : ''}${r.chart?.labels.every(text => /^\d+月$/.test(text)) ? ' chat-answer-trend' : ''}" data-name="Article"${r.progressCard?` aria-label="${escape(r.title)}"`:''}>
+      return `<article tabindex="0" class="chat-answer${r.leadConversionReply?' chat-answer-lead':''}${r.progressCard?' chat-answer-target':''}${r.salesAnalysis?' chat-answer-sales':''}${r.artifactReply?' chat-answer-artifact':''}${r.context?.homeScenario?.key==='hanChampion'?' chat-answer-han':''}${r.unavailable ? ' chat-answer-unavailable' : ''}${r.profile ? ' chat-answer-champion' : ''}${r.chart?.labels.every(text => /^\d+月$/.test(text)) ? ' chat-answer-trend' : ''}" data-name="Article"${r.progressCard?` aria-label="${escape(r.title)}"`:''}>
         ${r.profile ? `<header class="chat-champion-profile">${r.profile.avatar ? `<img class="chat-champion-avatar" src="${escape(r.profile.avatar)}" alt="${escape(r.profile.name)}头像">` : `<span class="chat-champion-avatar chat-avatar-initial avatar-tone-${Number.isInteger(r.profile.avatarTone) && r.profile.avatarTone >= 0 && r.profile.avatarTone < 6 ? r.profile.avatarTone : 0}" aria-hidden="true">${escape((r.profile.name || '访').slice(0, 1))}</span>`}<div class="chat-profile-info"><div class="chat-profile-heading"><h2>${escape(r.profile.name)}</h2><span class="chat-profile-badge"><img src="assets/conversation-d3bb4.svg" alt="">${escape(r.profile.badge)}</span></div><p class="chat-profile-store">${escape(r.profile.store)}</p>${r.profile.role && r.profile.role !== '销售顾问' ? `<p class="chat-person-role">${escape(r.profile.role)}${r.profile.tenure ? ` · 入职约${escape(r.profile.tenure)}` : ''}</p>` : ''}</div></header>` : r.progressCard ? '' : `<h2>${escape(r.title)}</h2>`}
         ${paragraphMarkup(r.paragraphs, r)}
 
@@ -603,14 +621,7 @@ window.ChatConversations = (() => {
         ${r.libraryFiles?.length&&message.state==='complete' ? `<div class="chat-reply-files">${r.libraryFiles.filter(file=>file.document&&file.artifactId||/^assets\/conversation-materials\/[a-z0-9-]+\.(pdf|csv)$/.test(file.url)).map(file=>{const deleted=window.ArtifactVersions?.isDeleted(file);return `<div class="chat-artifact-file"><button type="button" data-chat-action="material-preview" data-material-key="${escape(file.key)}" ${deleted?'disabled':''} aria-label="查看文件：${escape(file.title||file.name)} V${file.version||1}"><img src="${chatFileIcon(file)}" alt=""><span><strong><span class="chat-file-title">${escape(file.title||file.name)}</span></strong><small>V${file.version||1} · ${deleted?'该版本已删除':`${escape(file.name.split('.').pop().toUpperCase())} · ${file.size?Math.max(1,Math.round(file.size/1024))+'KB · ':''}${escape(ArtifactVersions.formatTime(file.createdAt||message.createdAt))}`}</small></span></button></div>`}).join('')}</div>` : ''}
         ${!r.salesAnalysis ? tableMarkup : ''}
         ${r.sources.length ? `<section class="chat-source-disclosure"><button type="button" class="chat-sources" data-chat-action="sources" aria-controls="sources-${escape(message.id)}" aria-expanded="${this.expandedSources.has(message.id)}"><span><img src="assets/cff1a.svg" alt="">数据来源${r.progressCard?'':'·'+r.sources.length+'项'}</span><span><span class="source-toggle-label">${this.expandedSources.has(message.id) ? '收起' : '展开'}</span><img src="assets/289e6.svg" alt=""></span></button><ol class="chat-source-content" id="sources-${escape(message.id)}" ${this.expandedSources.has(message.id) ? '' : 'hidden'}>${r.sources.map((source, i) => `<li><h3>${String(i + 1).padStart(2, '0')} · ${escape(source.title)}</h3>${source.description.split('。').filter(Boolean).map(line => `<p>${escape(line)}</p>`).join('')}<p>数据更新时间：${escape(source.updated)}</p>${source.url ? `<a href="${escape(source.url)}" target="_blank" rel="noopener noreferrer">查看公开来源 ↗</a>` : ''}</li>`).join('')}</ol></section>` : ''}
-        <div class="chat-answer-actions" data-name="AnswerActions" data-current="${message === this.session.messages.findLast(item=>item.role==='assistant')}" ${message.state==='complete'&&message===this.session.messages.findLast(item=>item.role==='assistant')?'':'hidden'}>
-          <button data-chat-action="copy" aria-label="复制回答"><img src="assets/conversation-1dd93.svg" alt=""></button>
-          <button data-chat-action="like" aria-label="赞同回答" aria-pressed="${Boolean(message.liked)}"><img src="assets/${message.liked ? 'feedback-selected.svg' : 'conversation-47792.svg'}" alt=""></button>
-          <button data-chat-action="dislike" aria-label="不满意" aria-pressed="${Boolean(message.disliked)}"><img src="assets/${message.disliked ? 'feedback-selected.svg' : 'conversation-47792.svg'}" alt=""></button>
-          <button data-chat-action="share" aria-label="分享回答"><img src="assets/conversation-f917c.svg" alt=""></button>
-          <button data-chat-action="more" aria-label="更多操作" aria-haspopup="dialog" aria-expanded="false"><img src="assets/reply-more.svg" alt=""></button>
-          <button data-chat-action="regenerate" aria-label="重新生成回答" ${this.busy ? 'disabled' : ''}><img src="assets/conversation-0a9d0.svg" alt=""></button>
-        </div>
+        ${actionsMarkup}
       </article>`;
     }
     updateFeedbackIcons(message, animate) {
@@ -924,7 +935,7 @@ window.ChatConversations = (() => {
         if (!question) return;
         const context = question.reference?.context||preceding.findLast(item => item.role === 'assistant')?.reply.context || {};
         message.regeneration = { original: { reply: message.reply, state: message.state, ...(message.progress !== undefined ? { progress: message.progress } : {}) }, nextReply: question.attachments?.length ? { ...message.reply, context: { ...context, pending: null, journey: null, lastIntent: 'attachment' } } : question.dialogueUnderstanding && window.DemoUnderstanding ? DemoUnderstanding.reply(question.dialogueUnderstanding, context) : quoteAnswer(question.inputSource === 'voice' ? question.voice?.query || question.text : question.text,question.reference,context) };
-        if (!question.attachments?.length && !message.regeneration.nextReply.homeReply && !question.dialogueUnderstanding && window.DemoUnderstanding?.enabled) message.modelRequest = { text: question.text, context };
+        if (!question.attachments?.length && !message.regeneration.nextReply.homeReply && !message.regeneration.nextReply.leadConversionReply && !question.dialogueUnderstanding && window.DemoUnderstanding?.enabled) message.modelRequest = { text: question.text, context };
         message.state = 'pending'; delete message.progress; delete message.taskStatus;
         this.session.updated = Date.now();
         this.persist(); this.render(); this.finish(message);

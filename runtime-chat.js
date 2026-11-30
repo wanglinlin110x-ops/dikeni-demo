@@ -468,6 +468,228 @@ window.HomeReplies = (() => {
 
 ;
 
+/* Source: lead-conversion/engine.js */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LeadConversion=api;})(typeof globalThis!=='undefined'?globalThis:this,function createEngine(options){
+'use strict';
+options=options||{};
+const SNAPSHOT=options.snapshot||'2026-11-24', TODAY=options.today||'2026-11-25',observationDays=options.observationDays??14;
+const BRANDS=['王朝海洋','腾势','方程豹','仰望'],REGIONS=['华东','华南','其他区域'];
+const day=n=>new Date(n+'T00:00:00Z'),iso=d=>d.toISOString().slice(0,10),shift=(s,n)=>{const d=day(s);d.setUTCDate(d.getUTCDate()+n);return iso(d);};
+const windows={mtd:{start:'2026-11-01',end:SNAPSHOT,label:'本月至今',default:true},week:{start:shift(SNAPSHOT,-6),end:SNAPSHOT,label:'近7天'},month:{start:shift(SNAPSHOT,-29),end:SNAPSHOT,label:'近30天'}};
+const records=[];
+for(let date='2026-05-01';date<=SNAPSHOT;date=shift(date,1))for(let b=0;b<4;b++)for(let z=0;z<3;z++){
+ const d=day(date),m=d.getUTCMonth()+1,age=Math.round((day(SNAPSHOT)-d)/86400000),leads=[590,165,65,22][b]+((d.getUTCDate()*7+b*3)%17),split=[.45,.35,.2][z];
+ const count=Math.round(leads*split),rate=[.084,.106,.112,.121][b]+(9-m)*.0015+((d.getUTCDate()%5)-2)*.001+(z-1)*.003;
+ records.push({date,brand:BRANDS[b],region:REGIONS[z],leads:count,orders:Math.round(count*rate*(observationDays?Math.min(1,(age+2)/observationDays):1)),mature:age>=observationDays});
+}
+// Allocate reference snapshot totals across the same ledger; brand/region sums stay exact.
+function allocate(total,rows,field){
+ const sum=rows.reduce((n,row)=>n+row[field],0),parts=rows.map((row,index)=>{const value=total*row[field]/sum;return{index,count:Math.floor(value),remainder:value%1}});
+ let remaining=total-parts.reduce((n,part)=>n+part.count,0);
+ const ranked=[...parts].sort((a,b)=>b.remainder-a.remainder||a.index-b.index);
+ for(let i=0;i<remaining;i++)ranked[i].count++;
+ parts.forEach(part=>rows[part.index][field]=part.count);
+}
+for(const fixture of options.fixtures||[]){const rows=records.filter(row=>row.date>=fixture.start&&row.date<=fixture.end);if(!rows.length)throw Error('Fixture has no ledger rows');allocate(fixture.leads,rows,'leads');allocate(fixture.orders,rows,'orders');}
+function aggregate(q,period=q.period){const rows=records.filter(r=>r.date>=period.start&&r.date<=period.end&&(q.brand==='集团'||r.brand===q.brand)&&(!q.region||r.region===q.region));const leads=rows.reduce((s,r)=>s+r.leads,0),orders=rows.reduce((s,r)=>s+r.orders,0);return{leads,orders:q.scenario==='zero'?0:orders,rate:leads?(q.scenario==='zero'?0:orders/leads*100):null,mature:rows.every(r=>r.mature),count:rows.length};}
+const fmt=v=>v==null?'暂无数据':v.toFixed(1)+'%',num=v=>v.toLocaleString('zh-CN');
+function periodOf(t,prev){
+ const result=(start,end,label)=>({start,end,label,default:false});let m;
+ if((m=t.match(/(\d{4}-\d{2}-\d{2})\s*(?:到|至|~|—)\s*(\d{4}-\d{2}-\d{2})/)))return result(m[1],m[2],`${m[1]}至${m[2]}`);
+ if((m=t.match(/(?:近|最近|过去)\s*(\d{1,3})\s*(?:天|日)/))){const n=Number(m[1]);return n>=1&&n<=366?result(shift(SNAPSHOT,1-n),SNAPSHOT,`近${n}天`):result('invalid','invalid','无效天数');}
+ if(/本周|这周/.test(t))return result('2026-11-23',SNAPSHOT,'本周');
+ if(/近\s*7\s*天|最近一周|近一周|过去一周|过去7天/.test(t))return{...windows.week,default:false};
+ if(/近\s*30\s*天|过去一个月|近一个月|最近一个月|过去30天/.test(t))return{...windows.month,default:false};
+ if(/昨天|昨日/.test(t))return result(SNAPSHOT,SNAPSHOT,'昨天');
+ if(/今天|今日/.test(t))return result(TODAY,TODAY,'今天');
+ if(/上周/.test(t))return result('2026-11-16','2026-11-22','上周');
+ if(/上个?月|上月/.test(t))return result('2026-10-01','2026-10-31','2026年10月');
+ if((m=t.match(/(?:(\d{4})年)?\s*(\d{1,2})月\s*(\d{1,2})[日号]?\s*(?:到|至|—|-)\s*(?:(\d{1,2})月)?\s*(\d{1,2})[日号]?/))){let y=m[1]||'2026',mo=m[2].padStart(2,'0'),mo2=(m[4]||m[2]).padStart(2,'0');return result(`${y}-${mo}-${m[3].padStart(2,'0')}`,`${y}-${mo2}-${m[5].padStart(2,'0')}`,`${mo}月${m[3]}日至${mo2}月${m[5]}日`);}
+ if((m=t.match(/(?:(\d{4})年)?\s*(\d{1,2})月/))){const year=Number(m[1]||2026),month=Number(m[2]);if(month<1||month>12)return result('invalid','invalid','无效月份');const a=`${year}-${String(month).padStart(2,'0')}-01`,b=iso(new Date(Date.UTC(year,month,0)));return result(a,b,`${year}年${month}月`);}
+ if(/本月|这个月|当月/.test(t))return{...windows.mtd,default:false};
+ return prev?.period?{...prev.period}:{...windows.mtd};
+}
+function understand(text,previous){const t=String(text||'').trim().replace(/[？?！!，,。]/g,' ').replace(/三十天/g,'30天').replace(/七天/g,'7天'),prev=previous||{};
+ let brand=prev.brand||'集团',region=prev.region||'';
+ if(/集团|整体|全部品牌|所有品牌|各品牌|四品牌|四个品牌|分品牌|哪个品牌|比亚迪/.test(t)){brand='集团';if(!/华东|华南|其他区域/.test(t))region='';}
+ for(const [name,rx]of [['王朝海洋',/王朝|海洋|比亚迪品牌/],['腾势',/腾势|腾式/],['方程豹',/方程豹|豹子|豹牌/],['仰望',/仰望/]])if(rx.test(t))brand=name;
+ for(const z of REGIONS)if(t.includes(z))region=z;
+ if(/全部区域|所有区域|回到集团|集团整体/.test(t))region='';
+ const q={brand,region,period:periodOf(t.replace(/模拟近7天缺失|演示辅助缺失/g,''),prev),mode:'number',scenario:''};
+ const follow=!!previous&&(/^(帮我)?查一下$/.test(t)||/^(那|她|它|这个|那个|换|看|只看|改|再|上|本|近|为什么|怎么|具体|分|和|比|第|还有|腾势|仰望|方程豹|王朝|华东|华南|集团|口径|来源|算|订单|线索|转定|转订|转化|数据)/.test(t));
+ if(!t)return{...q,mode:'clarify',reason:'请输入想查询的指标或问题。'};
+ if(/宝马|奔驰|特斯拉|小米汽车/.test(t))return{...q,mode:'unsupported',reason:'此页仅有王朝海洋、腾势、方程豹、仰望的模拟数据，未接入您指定的品牌。'};
+ if(/到店率|试驾率|销售额|天气|冠军|销量|股价|交付率/.test(t)&&!/线索转|转订|转定/.test(t))return{...q,mode:'unsupported',reason:'本页专门演示线索转订率。该指标暂未接入此独立页面。'};
+ if(/到底哪个指标|指标不明确|转化是指什么|查一下$|帮我查$/.test(t)&&!previous)return{...q,mode:'clarify',reason:'您想查询集团线索转订率，还是查看四品牌明细？'};
+ if(!/线索|转化|转订|转定|下订|下定|成单|订单|订率|定率|品牌|腾势|方程豹|仰望|王朝|海洋|近[\s\d]|趋势|走势|分析|口径|来源|怎么算|排名|目标|模拟|演示/.test(t)&&!follow)return{...q,mode:'unsupported',reason:'还没能确定查询条件。可以告诉我时间、品牌，或直接问“集团线索转订率多少”。'};
+ if(/来源|出处|证据|怎么算|如何计算|计算规则|公式|口径|数从哪|哪里来/.test(t))q.mode='explain';
+ else if(/为什么|原因|为何|怎么改善|怎么办|建议|诊断|分析|做什么/.test(t))q.mode='analysis';
+ else if(/趋势|走势|几个月|一直下降|连续下降|最近表现/.test(t))q.mode='trend';
+ else if(/近7天.*近30天|近30天.*近7天/.test(t))q.mode='windows';
+ else if(/同比|目标|达标|完成率|比上|和上|与上|环比|变差|变好|升了|降了|下降了|降低|上涨|少了|多了|下降多少|提升多少|比较|对比/.test(t))q.mode='compare';
+ else if(/排名|最高|最低|第一|第二|哪个品牌|谁最好/.test(t)){q.mode='ranking';q.desc=!/最低/.test(t);q.ordinal=/第二/.test(t)?2:1;}
+ else if(/各品牌|四个品牌|四品牌|所有品牌|分品牌|品牌明细|分别/.test(t))q.mode='brands';
+ else if(/各区域|分区域|区域明细/.test(t))q.mode='regions';
+ if(q.mode==='number'&&['trend','compare','analysis'].includes(prev.mode)&&(/^(那|换|只看|改为|看上|看本)/.test(t)||/^(腾势|仰望|方程豹|王朝海洋)呢?$/.test(t))){q.mode=prev.mode;q.target=prev.target;q.yoy=prev.yoy;}
+ if(/集团.*(?:多少|情况).*(?:各品牌|四品牌)|(?:各品牌|四品牌).*集团/.test(t))q.mode='mixed';
+ if(/多少.*为什么|多少.*原因/.test(t))q.mode='mixedAnalysis';
+ if(/目标|达标|完成率/.test(t))q.target=true;
+ if(/同比/.test(t))q.yoy=true;
+ if((q.mode==='compare'||q.mode==='analysis')&&/本月.*上月|这个月.*上个?月/.test(t))q.period={...windows.mtd,default:false};
+ const monthRefs=[...t.matchAll(/(?:(\d{4})年)?(\d{1,2})月/g)];
+ if(q.mode==='compare'&&monthRefs.length>=2){const ref=monthRefs[1],year=Number(ref[1]||2026),month=Number(ref[2]);q.compareReference={start:`${year}-${String(month).padStart(2,'0')}-01`,end:iso(new Date(Date.UTC(year,month,0))),label:`${year}年${month}月`};}
+ if(q.mode==='compare'||q.mode==='analysis'||q.mode==='mixedAnalysis'){
+  // “和上月比” changes comparison reference, not the primary current period.
+  if(/和上|比上|与上|环比|同比/.test(t)&&!/本月|这个月|\d月/.test(t))q.period=prev.period?{...prev.period}:{...windows.mtd};
+ }
+ if(/演示.*辅助缺失|模拟.*近7天缺失/.test(t))q.scenario='missing';
+ if(/演示.*失败|模拟.*失败/.test(t))q.scenario='failure';
+ if(/演示.*无数据|模拟.*无数据/.test(t))q.scenario='empty';
+ if(/演示.*分母为零|模拟.*无法计算/.test(t))q.scenario='zeroDenominator';
+ if(/演示.*真实零|模拟.*零转订/.test(t))q.scenario='zero';
+ if(/演示.*权限|客户明细|客户名单|手机号|客户电话/.test(t))q.scenario='permission';
+ if(/演示.*部分缺失|模拟.*品牌缺失/.test(t))q.scenario='partial';
+ if(/演示.*不可比/.test(t))q.scenario='incomparable';
+ if(/演示.*延迟|模拟.*慢加载/.test(t))q.scenario='slow';
+ return q;
+}
+function reply(text,previous,override={}){const q=understand(text,previous);if(override.scenario!==undefined)q.scenario=override.scenario;
+ const r={query:q,mode:q.mode,context:{brand:q.brand,region:q.region,period:q.period,mode:q.mode,target:q.target,yoy:q.yoy},scope:[q.brand,q.region].filter(Boolean).join(' · '),period:q.period.label,cutoff:SNAPSHOT,paragraphs:[],warnings:[],followups:[],sources:true};
+ if(q.mode==='clarify'){r.paragraphs=[q.reason];r.followups=['集团线索转订率多少？','各品牌线索转订率分别多少？'];r.sources=false;return r;}
+ if(q.mode==='unsupported'){r.paragraphs=[q.reason];r.followups=['集团线索转订率多少？','查看四品牌转订率'];r.sources=false;return r;}
+ if(q.period.start==='invalid'||q.period.start>q.period.end||!/^\d{4}-\d\d-\d\d$/.test(q.period.start)||!Number.isFinite(day(q.period.start).getTime())||iso(day(q.period.start))!==q.period.start||!Number.isFinite(day(q.period.end).getTime())||iso(day(q.period.end))!==q.period.end){r.mode='clarify';r.paragraphs=['时间区间无效，请确认起止日期。'];r.followups=['本月线索转订率','上个月线索转订率'];r.sources=false;return r;}
+ if(q.scenario==='failure'){r.mode='failure';r.paragraphs=['查询暂未成功，请重试。'];r.warnings=['查询条件已保留；这是模拟服务失败，不是暂无数据。'];r.retry=true;r.sources=false;return r;}
+ if(q.scenario==='permission'){r.mode='permission';r.paragraphs=['当前演示账号可查看集团汇总，暂无法查看客户个人明细。'];r.warnings=['不展示客户身份、手机号或明细记录。'];r.followups=['查看集团汇总','查看各品牌数值'];r.sources=false;return r;}
+ let main=aggregate(q);if(q.scenario==='empty')main={leads:0,orders:0,rate:null,count:0,mature:true};if(q.scenario==='zeroDenominator')main={leads:0,orders:0,rate:null,count:1,mature:true};if(q.scenario==='zero')main={...main,orders:0,rate:0};r.main=main;
+ if(!main.count||!main.leads){r.mode='empty';r.paragraphs=[`${q.period.label}，${r.scope}${main.count?'无有效线索，无法计算线索转订率。':'线索转订率暂无数据。'}`];r.warnings=[main.count?'分母为0不表示转订率为0%。':`演示数据覆盖2026年5月1日至${SNAPSHOT}，不使用0替代缺失。`];r.followups=['本月线索转订率多少？','查看统计口径'];return r;}
+ const grouped=(key,items)=>items.map(name=>({name,...aggregate({...q,[key]:name})}));
+ r.brandRows=grouped('brand',BRANDS);r.regionRows=REGIONS.map(name=>({name,...aggregate({...q,region:name})}));
+ if(!main.mature)r.warnings.push('阶段数据，部分线索仍在持续转订；不同时间窗不能直接判断经营改善或下降。');
+ if(q.mode==='brands'||q.mode==='mixed'||q.mode==='ranking'){r.rows=(q.mode==='ranking'&&q.brand!=='集团'?r.regionRows:r.brandRows).map(row=>({...row}));if(q.scenario==='partial'){r.rows[3]={name:'仰望',rate:null,leads:null,orders:null};r.warnings.push('仰望数据模拟缺失，保留该行，不提供完整集团合计或排名判断。');r.partial=true;}if(q.mode==='ranking'&&!r.partial){r.rows.sort((a,b)=>q.desc?b.rate-a.rate:a.rate-b.rate);r.paragraphs=[`${q.period.label}，${r.scope}范围内${q.desc?'由高到低':'由低到高'}排列；第${q.ordinal}位为${r.rows[q.ordinal-1].name}（${fmt(r.rows[q.ordinal-1].rate)}）。样本量见表格，不等同于经营能力排名。`];}else r.paragraphs=[`${q.period.label}，四品牌线索转订率如下。`];if(q.mode==='mixed')r.paragraphs=[`${q.period.label}，${r.scope}线索转订率为${fmt(main.rate)}；四品牌明细如下。`];r.followups=['那腾势呢？','分区域看','查看统计口径'];}
+ else if(q.mode==='regions'){r.rows=r.regionRows;r.paragraphs=[`${q.period.label}，${q.brand}各区域线索转订率如下。`];r.followups=['那华东呢？','那华南呢？','查看统计口径'];}
+ else if(q.mode==='trend'){
+  const explicit=!q.period.default;let points;
+  if(explicit){const dates=[...new Set(records.filter(x=>x.date>=q.period.start&&x.date<=q.period.end).map(x=>x.date))];points=dates.map(date=>({label:date.slice(5),...aggregate(q,{start:date,end:date})}));r.chartNote='按每日新增线索归属，阶段点使用空心点；转化时长不同，仅作阶段进展参考，不据此判断业务原因。';}
+  else{points=[5,6,7,8,9,10].map(m=>({label:`${m}月`,...aggregate(q,{start:`2026-${String(m).padStart(2,'0')}-01`,end:iso(new Date(Date.UTC(2026,m,0)))})}));r.chartNote='2026年5—10月新增线索的14日内转订率；观察已完成。14日为演示假设，正式业务沿用现有口径。';}
+  r.points=points.filter(p=>p.rate!==null);if(!explicit){r.period='2026年5—10月 · 已完成观察';r.sourcePeriods=[{label:'趋势期间',period:{start:'2026-05-01',end:'2026-10-31'}}];}r.paragraphs=[r.points.length>1?`${r.scope}线索转订率走势如下。图中直接标各期数值，不要求额外变化值。`:'当前可用数据不足以形成连续趋势。'];r.followups=['查看原始数值','那腾势呢？','各品牌线索转订率多少？'];
+ }
+ else if(q.mode==='compare'||q.mode==='analysis'||q.mode==='mixedAnalysis'){
+  const start=day(q.period.start),end=day(q.period.end),y=q.yoy?start.getUTCFullYear()-1:start.getUTCFullYear(),m=q.yoy?start.getUTCMonth():start.getUTCMonth()-1;
+  const endDay=q.period.default?end.getUTCDate():Math.min(end.getUTCDate(),new Date(Date.UTC(y,m+1,0)).getUTCDate());
+  const comparePeriod=q.compareReference||{start:iso(new Date(Date.UTC(y,m,start.getUTCDate()))),end:iso(new Date(Date.UTC(y,m,endDay))),label:q.yoy?'去年同期':'上月可比期间'};
+  r.comparison={...aggregate(q,comparePeriod),period:comparePeriod};r.comparable=main.mature&&r.comparison.mature&&q.scenario!=='incomparable';
+  if(q.target){r.paragraphs=[`当前${r.scope}线索转订率为${fmt(main.rate)}。演示中未配置正式转订率目标，暂不判断是否达标。`];r.targetMissing=true;}
+  else if(!r.comparison.count){r.paragraphs=[`当前为${fmt(main.rate)}，${comparePeriod.label}暂无数据，暂不计算变化。`];}
+  else if(q.mode==='analysis'||q.mode==='mixedAnalysis'){
+   r.paragraphs=['现有数据可以核对数值差异，但尚不能确认业务原因。'];r.analysis=[{title:'已确认的数据',text:`当前${fmt(main.rate)}，${comparePeriod.label}${fmt(r.comparison.rate)}。${r.comparable?'比较条件一致。':'当前仍有线索在转订，不直接判断可比变化。'}`},{title:'还缺少的依据',text:'可比品牌构成、线索跟进、到店及失单原因记录。本页未模拟这些证据，不将差异归因为顾问或渠道。'},{title:'建议核查',text:'先核对相同观察条件下的品牌明细，再查看业务记录。此为核查建议，不是已确认原因。'}];
+  }else if(r.comparable){r.delta=main.rate-r.comparison.rate;r.paragraphs=[`${q.period.label}为${fmt(main.rate)}，较${comparePeriod.label}${r.delta>=0?'高':'低'}${Math.abs(r.delta).toFixed(1)}个百分点。`];}
+  else{r.paragraphs=[`当前为${fmt(main.rate)}，${comparePeriod.label}为${fmt(r.comparison.rate)}。观察条件尚未对齐，暂不计算升降。`];r.warnings.push('两期值可查看，但阶段与完整观察数据不能直接计算经营变化。');}
+  r.followups=['分品牌看','查看比较口径','查看近期趋势'];
+ }
+ else if(q.mode==='explain'){r.paragraphs=['线索转订率按公司现行定义取数；本演示采用独立模拟口径，不代表已接入正式经营系统。'];r.formula=`${num(main.orders)} ÷ ${num(main.leads)} × 100% = ${fmt(main.rate)}`;r.followups=['返回当前数值','查看各品牌数值'];}
+ else{r.paragraphs=[`${q.period.label}，${r.scope}线索转订率为${fmt(main.rate)}。`];r.followups=['各品牌分别多少？','查看近期趋势','这个数怎么算？'];}
+ if(q.mode==='windows'||(q.mode==='number'&&q.period.default)){
+  r.aux=[['近7天',windows.week],['近30天',windows.month]].filter(([,p])=>q.mode==='windows'||p.start!==q.period.start||p.end!==q.period.end).map(([label,period])=>({label,period,...aggregate(q,period)}));if(q.scenario==='missing'){r.aux[0]={...r.aux[0],rate:null,missing:true};r.warnings.push('近7天数据模拟缺失，保留主结果，不用0补齐。');}if(q.mode==='windows'){r.paragraphs=[`${r.scope}近7天与近30天的同指标数值如下；两个窗口重叠，不作为前后两期比较。`];}
+ }
+ return r;
+}
+return{reply,understand,aggregate,BRANDS,REGIONS,SNAPSHOT,TODAY,windows,fmt,num,create:createEngine};
+});
+
+;
+
+/* Source: lead-conversion/chat.js */
+// Adapt the existing simulated ledger to the shared conversation reply components.
+window.LeadConversionChat=(()=>{
+  let snapshot;
+  const engine=()=>snapshot||(snapshot=(window.LeadConversion||globalThis.LeadConversion)?.create({
+    snapshot:'2026-11-25',today:'2026-11-26',observationDays:0,
+    fixtures:[
+      {start:'2026-10-27',end:'2026-10-31',leads:20000,orders:1800},
+      {start:'2026-11-01',end:'2026-11-18',leads:80000,orders:8540},
+      {start:'2026-11-19',end:'2026-11-25',leads:20000,orders:2260},
+    ],
+  }));
+  const dateLabel=date=>`${Number(date.slice(5,7))}月${Number(date.slice(8))}日`;
+  const metric=/线索.*转[订定化]|转[订定]率/;
+  const continuation=/^(?:那|再看|只看|看|换成|改为)?(?:全国|全品牌|全部品牌|华东|华南|其他区域|腾势|腾式|仰望|方程豹|王朝海洋|王朝|海洋|本月|这个月|上月|上个月|(?:\d{4}年)?\d{1,2}月|近\d+天)(?:呢|的呢|多少|怎么样)?[？?。！!\s]*$/;
+  const commands=/^(?:各品牌分别多少|各品牌转订率多少|分品牌看|分区域看|查看统计口径|这个数怎么算|查看各品牌数值|返回当前数值)[？?。！!\s]*$/;
+  function reply(text,previous={}){
+    const E=engine(),raw=String(text).trim();
+    if(!E||!metric.test(raw)&&!(previous.leadConversion&&(continuation.test(raw)||commands.test(raw))))return null;
+    if(/华北|华中|东北|西南|西北|北京|天津|上海|重庆|广东|深圳|江苏|浙江|山东|河南|河北|湖北|湖南|四川|福建/.test(raw))return{
+      kind:'answer',leadConversionReply:true,leadConversionVersion:2,title:'该区域暂无模拟数据',paragraphs:['当前模拟台账支持全国、华东、华南和其他区域汇总，无法单独计算您指定区域的线索转订率。'],
+      context:{...previous,pending:null},sources:[],followups:['全国线索转订率多少？','华东线索转订率多少？','华南线索转订率多少？']};
+    const inherit=previous.leadConversion&&(!metric.test(raw)||/^(那|再|只看|换|改|看)/.test(raw));
+    const prior=inherit?previous.leadConversion:null;
+    let query=raw.replace(/全国/g,'全部区域').replace(/全品牌/g,'全部品牌');
+    if(/全部区域/.test(query)&&!metric.test(query))query+=' 线索转订率';
+    // Brand follow-ups keep the selected region; an explicit national query clears it.
+    if(prior?.region&&!/全国|全部区域|所有区域|华东|华南|其他区域/.test(raw)&&/品牌/.test(raw))query=prior.region+' '+query;
+    const result=E.reply(query,prior),q=result.query;
+    const brand=q.brand==='集团'?'全品牌':q.brand,region=q.region||'全国';
+    const response={kind:'answer',leadConversionReply:true,leadConversionVersion:2,title:'线索转订率',paragraphs:[...result.paragraphs],
+      context:{pending:null,lastIntent:'lead-conversion',leadConversion:result.context},
+      contextLabel:`${q.period.label} · ${region} · ${brand} · 模拟数据截至${E.SNAPSHOT}`,
+      sources:result.sources?[{kind:'simulated',title:'模拟线索与转订台账',updated:E.SNAPSHOT,
+        description:`范围：${region}、${brand}。主统计期：${q.period.start}至${q.period.end>E.SNAPSHOT?E.SNAPSHOT:q.period.end}。数据来源：线索系统、订单系统（本地模拟，未连接真实系统）。转订率＝大订订单数÷有效线索数×100%。全渠道、有效线索去重；各时间窗分别计算，窗口重叠，不相加。` }]:[],
+      followups:['那腾势呢？','只看华东呢？','这个数怎么算？']};
+    if(['clarify','unsupported','permission','failure','empty'].includes(result.mode)){
+      response.paragraphs=result.paragraphs.map(line=>line.replace(/集团/g,'全品牌'));
+      response.followups=['本月全国全品牌线索转订率多少？'];
+      return response;
+    }
+    const tableRow=(label,period,data)=>[`${label}\n${period.start.slice(5).replace('-','/')}—${(period.end>E.SNAPSHOT?E.SNAPSHOT:period.end).slice(5).replace('-','/')}`,E.num(data.leads),E.num(data.orders),E.fmt(data.rate)];
+    if(['number','windows'].includes(result.mode)){
+      response.paragraphs=[`${q.period.label}，${region}、${brand}线索转订率为${E.fmt(result.main.rate)}。`];
+      response.metrics=[[E.fmt(result.main.rate),'线索转订率'],[E.num(result.main.leads),'有效线索'],[E.num(result.main.orders),'大订订单']];
+      const monthToDate=q.period.start===E.windows.mtd.start&&q.period.end===E.windows.mtd.end;
+      const auxiliary=monthToDate&&q.brand==='集团'?[[E.windows.week,E.aggregate(q,E.windows.week)],[E.windows.month,E.aggregate(q,E.windows.month)]]:[];
+      response.headers=['统计周期','有效线索（条）','大订订单（笔）','转订率'];
+      response.rows=[tableRow(monthToDate?'本月':q.period.label,q.period,result.main),...auxiliary.map(([period,data])=>tableRow(period.label,period,data))];
+      if(result.mode==='windows')response.rows=[tableRow('近7天',E.windows.week,E.aggregate(q,E.windows.week)),tableRow('近30天',E.windows.month,E.aggregate(q,E.windows.month))];
+      if(result.mode==='number'){
+        const owner=[q.region,q.brand==='集团'?'':q.brand].filter(Boolean).join(' · ')||'比亚迪集团';
+        const periodEnd=q.period.end>E.SNAPSHOT?E.SNAPSHOT:q.period.end;
+        const periodName=monthToDate?'本月':q.period.label;
+        response.leadSummary={
+          summary:`一句话总结：截至${dateLabel(periodEnd)}，${owner}${periodName}线索转订率为${E.fmt(result.main.rate)}。`,
+          heading:`${owner==='比亚迪集团'?'集团':owner}线索转订率`,rate:E.fmt(result.main.rate),
+          period:`${dateLabel(q.period.start)}—${dateLabel(periodEnd)}${periodEnd===E.SNAPSHOT?' 12:00':''}`,
+          formula:'转订率＝大订订单数 ÷ 有效线索数',
+          recent:monthToDate&&q.brand==='集团'?auxiliary.map(([period,data])=>({label:`${period.label}转订率`,rate:E.fmt(data.rate),dates:`${dateLabel(period.start)}—${dateLabel(period.end)}`,leads:data.leads,orders:data.orders})):[],
+          defaults:'未指定对象时，以比亚迪集团（全国、全品牌）为主结果，覆盖五网四品牌；未指定时间时默认本月至今。',
+          conditions:'全渠道、有效线索去重；品牌拆解只展示本月至今，不叠加辅助时间窗。',
+          source:'线索系统、订单系统（模拟）',
+        };
+      }
+    }else if(result.rows){
+      response.paragraphs=[`${q.period.label}，${region}、${brand}的线索转订明细如下。`];
+      response.headers=[result.mode==='regions'?'区域':'品牌','有效线索（条）','大订订单（笔）','转订率'];
+      response.rows=result.rows.map(row=>[row.name,row.leads==null?'暂无数据':E.num(row.leads),row.orders==null?'暂无数据':E.num(row.orders),E.fmt(row.rate)]);
+    }else if(result.mode==='explain'){
+      response.title='线索转订率统计口径';
+      response.paragraphs=['转订率＝大订订单数÷有效线索数×100%。',`当前模拟查询：${result.formula}。`,`统计范围为${region}、${brand}，主统计期为${q.period.start}至${q.period.end>E.SNAPSHOT?E.SNAPSHOT:q.period.end}。`];
+    }else if(result.points){
+      response.headers=['统计期间','线索转订率'];response.rows=result.points.map(point=>[point.label,E.fmt(point.rate)]);
+    }
+    if(result.analysis)response.paragraphs.push(...result.analysis.map(item=>`${item.title}：${item.text}`));
+    if(result.warnings.length)response.paragraphs.push(...result.warnings);
+    return response;
+  }
+  function normalizeReply(response){
+    if(response.leadConversionVersion===2)return response;
+    const context=response.context?.leadConversion;
+    if(!context)return response;
+    const period=context.period?.default||context.period?.start==='2026-11-01'?'本月':context.period?.label||'本月';
+    const brand=context.mode==='brands'?'各品牌':context.brand==='集团'?'全品牌':context.brand||'全品牌';
+    return reply(`${period}${context.region||'全国'}${brand}线索转订率${context.mode==='explain'?'怎么算':''}`);
+  }
+  return{reply,engine,normalizeReply};
+})();
+
+;
+
 /* Source: chat-engine.js */
 /* Deterministic demo scenarios. No model API or real business data is connected. */
 window.DemoChat = (() => {
@@ -827,6 +1049,8 @@ window.DemoChat = (() => {
     return order.filter(key => !seen.has(key) && (key !== 'hometown' || window.DemoAccess?.canReadEmployee('hometown', person)) && (key !== 'tenure' || window.DemoAccess?.canReadEmployee('joinedAt', person))).slice(0, 2).map(key => questions[key]);
   }
   function reply(text, previous = {}) {
+    const leadResponse=window.LeadConversionChat?.reply(text,previous);
+    if(leadResponse)return leadResponse;
     const homeResponse = window.HomeReplies?.reply(text, previous);
     if (homeResponse) return homeResponse;
     if (unrelatedTopic(text)) return unavailable(previous);
@@ -847,6 +1071,7 @@ window.DemoChat = (() => {
     return response;
   }
   function normalizeReply(response) {
+    if(response.leadConversionReply)return window.LeadConversionChat?.normalizeReply(response)||response;
     if (response.homeReply) return window.HomeReplies?.normalizeReply(response) || response;
     // Refresh older simulated champion answers without changing employee permissions.
     const updatedPrompts = { rank: '销冠是谁？', runnerup: '第二名呢？', trend: '他近6个月的销量趋势', growth: '销量增长原因', distribution: '主要卖什么车？', sales: '他的销量是多少？', gap: '他比第二名多卖多少辆？' };
@@ -1641,6 +1866,15 @@ window.ChatConversations = (() => {
     const notes=[scope?`统计范围：${scope}；单位：${unit}。`:'',updated?`更新时间：${updated}`:''].filter(Boolean);
     return `<section class="chat-target-progress" aria-label="${escape(card.label)}"><h3>${escape(card.label)}</h3><strong class="chat-target-percentage">${escape((card.value/card.target*100).toFixed(1))}%</strong><div class="chat-metrics"><div><span>目标</span><strong>${escape(card.target)}</strong></div><div><span>已完成</span><strong>${escape(card.value)}</strong></div><div data-metric-kind="${delta>0?'change':'value'}"><span>${delta>=0?'超额完成':'待完成'}</span><strong>${escape(Math.abs(delta))}</strong></div></div></section>${salesScopeMarkup(notes)}`;
   }
+  function leadSummaryMarkup(summary){
+    const info='<img src="assets/settings-about-outline.svg" alt="">',chevron='<img class="chat-lead-chevron" src="assets/289e6.svg" alt="">';
+    return `<p class="chat-paragraph chat-lead-summary">${escape(summary.summary)}</p>
+      <section class="chat-lead-primary"><h3>${escape(summary.heading)}</h3><strong class="chat-lead-rate">${escape(summary.rate)}</strong>
+      <blockquote class="chat-lead-scope"><p>统计周期：${escape(summary.period)}</p><p>指标口径：${escape(summary.formula)}</p></blockquote></section>
+      ${summary.recent.length?`<section class="chat-lead-recent"><h3>近期线索转订率</h3><div class="chat-lead-windows">${summary.recent.map(window=>`<div class="chat-lead-window"><div class="chat-lead-window-label"><span>${escape(window.label)}</span><details class="chat-lead-window-help"><summary aria-label="${escape(window.label)}统计说明">${info}</summary><p>${escape(window.dates)}，有效线索${escape(window.leads.toLocaleString('zh-CN'))}条，大订订单${escape(window.orders.toLocaleString('zh-CN'))}笔。</p></details></div><strong>${metricMarkup(window.rate)}</strong><p class="chat-lead-window-dates">${escape(window.dates)}</p></div>`).join('')}</div></section>`:''}
+      <div class="chat-lead-disclosures"><details class="chat-lead-disclosure"><summary>${info}<span>统计规则</span>${chevron}</summary><dl><dt>默认范围：</dt><dd>${escape(summary.defaults)}</dd><dt>适用条件：</dt><dd>${escape(summary.conditions)}</dd></dl></details>
+      <details class="chat-lead-disclosure"><summary><img src="assets/cff1a.svg" alt=""><span>数据来源</span>${chevron}</summary><dl><dt>数据来源：</dt><dd>${escape(summary.source)}</dd></dl></details></div>`;
+  }
   const metricLabelMarkup = value => String(value).split(/(\d+日)/).map(part => /^\d+日$/.test(part) ? `<span class="metric-label-token">${escape(part)}</span>` : escape(part)).join('');
   const metricMarkup = value => {
     const percent = String(value).match(/^([+-]?)(\d+(?:\.\d+)?)(%)$/);
@@ -1687,9 +1921,9 @@ window.ChatConversations = (() => {
             message.disliked = !message.liked && Boolean(feedback?.reasons?.length || feedback?.comment?.trim());
           });
           window.ArtifactVersions?.stamp(session);
-          // A migrated ranking may have a new winner; followups must use the displayed identity.
+          // Follow-ups must use the displayed identity and snapshot after a reply migration.
           const last = session.messages.at(-1);
-          if (last?.state === 'complete' && last.reply?.context?.lastIntent === 'rank') session.context = { ...last.reply.context };
+          if (last?.state === 'complete' && (last.reply?.context?.lastIntent === 'rank'||last.reply?.leadConversionReply)) session.context = { ...last.reply.context };
         });
         if(window.DemoTaskStatus?.reconcile(data))write(data);
         return data;
@@ -1901,7 +2135,7 @@ window.ChatConversations = (() => {
       this.session.messages.push({ id: id(), role: 'user', text, ...(reference?{reference}:{}), ...(voice ? { inputSource: 'voice', voice } : {}), ...(attachments.length ? { attachments } : {}) });
       const directVoice = window.VoiceUnderstanding?.canAnswerDirectly(voice, response);
       const message = { id: id(), role: 'assistant', reply: response, state: 'pending', ...(voice ? { voiceReply: true } : {}),
-        ...(!attachments.length && !response.homeReply && !directVoice && window.DemoUnderstanding?.enabled ? { modelRequest: { text, context: responseContext, ...(reference?{reference}:{} ) } } : {}) };
+        ...(!attachments.length && !response.homeReply && !response.leadConversionReply && !directVoice && window.DemoUnderstanding?.enabled ? { modelRequest: { text, context: responseContext, ...(reference?{reference}:{} ) } } : {}) };
       this.session.messages.push(message);
       window.DemoTaskStatus?.ensure(message,this);
       window.DemoTaskStatus?.configure(message,this);
@@ -2144,10 +2378,19 @@ window.ChatConversations = (() => {
         <fieldset ${message.resolved ? 'disabled' : ''}><legend>${escape(r.question)}</legend><p class="clarification-hint">${escape(r.multiple ? '请选择两款车型，选满后自动发送；也可以直接输入需要对比的车型。' : r.hint)}</p>
         <div class="clarification-options">${r.options.map(text => `<button type="button" data-chat-action="select" aria-pressed="false">${escape(text)}</button>`).join('')}</div>
         ${message.resolved ? '<p class="clarification-resolved">已补充 / 已继续对话</p>' : ''}</fieldset></form>`;
+      const actionsMarkup = `<div class="chat-answer-actions" data-name="AnswerActions" data-current="${message === this.session.messages.findLast(item=>item.role==='assistant')}" ${message.state==='complete'&&message===this.session.messages.findLast(item=>item.role==='assistant')?'':'hidden'}>
+          <button data-chat-action="copy" aria-label="复制回答"><img src="assets/conversation-1dd93.svg" alt=""></button>
+          <button data-chat-action="like" aria-label="赞同回答" aria-pressed="${Boolean(message.liked)}"><img src="assets/${message.liked ? 'feedback-selected.svg' : 'conversation-47792.svg'}" alt=""></button>
+          <button data-chat-action="dislike" aria-label="不满意" aria-pressed="${Boolean(message.disliked)}"><img src="assets/${message.disliked ? 'feedback-selected.svg' : 'conversation-47792.svg'}" alt=""></button>
+          <button data-chat-action="share" aria-label="分享回答"><img src="assets/conversation-f917c.svg" alt=""></button>
+          <button data-chat-action="more" aria-label="更多操作" aria-haspopup="dialog" aria-expanded="false"><img src="assets/reply-more.svg" alt=""></button>
+          <button data-chat-action="regenerate" aria-label="重新生成回答" ${this.busy ? 'disabled' : ''}><img src="assets/conversation-0a9d0.svg" alt=""></button>
+        </div>`;
+      if(r.leadSummary)return `<article tabindex="0" class="chat-answer chat-answer-lead" data-name="Article" aria-label="${escape(r.title)}">${leadSummaryMarkup(r.leadSummary)}${actionsMarkup}</article>`;
       const rawTableMarkup = r.rows && !r.profile ? `<div class="chat-table-wrap${r.artifactReply&&r.headers.length>3?' artifact-table-wide':''}"><table><thead><tr>${r.headers.map(text => `<th>${escape(text)}</th>`).join('')}</tr></thead><tbody>${r.rows.map(row => `<tr>${row.map(text => `<td>${/^[-+]?\d+(?:[,.]\d+)*%?$/.test(String(text)) ? `<strong>${escape(text)}</strong>` : emphasisMarkup(text, r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
       const explanation=r.salesAnalysis?salesNotes(r.salesAnalysis):null;
       const tableMarkup=r.salesAnalysis&&rawTableMarkup?`<section class="chat-table-card" aria-label="月度零售销量表格"><div class="chat-table-toolbar"><span>表格</span><div><button type="button" data-chat-action="table-copy" aria-label="复制表格"><img src="assets/96cd7.svg" alt=""></button><button type="button" data-chat-action="table-expand" aria-label="展开表格"><img src="assets/table-expand.svg" alt=""></button></div></div>${rawTableMarkup}</section>`:rawTableMarkup;
-      return `<article tabindex="0" class="chat-answer${r.progressCard?' chat-answer-target':''}${r.salesAnalysis?' chat-answer-sales':''}${r.artifactReply?' chat-answer-artifact':''}${r.context?.homeScenario?.key==='hanChampion'?' chat-answer-han':''}${r.unavailable ? ' chat-answer-unavailable' : ''}${r.profile ? ' chat-answer-champion' : ''}${r.chart?.labels.every(text => /^\d+月$/.test(text)) ? ' chat-answer-trend' : ''}" data-name="Article"${r.progressCard?` aria-label="${escape(r.title)}"`:''}>
+      return `<article tabindex="0" class="chat-answer${r.leadConversionReply?' chat-answer-lead':''}${r.progressCard?' chat-answer-target':''}${r.salesAnalysis?' chat-answer-sales':''}${r.artifactReply?' chat-answer-artifact':''}${r.context?.homeScenario?.key==='hanChampion'?' chat-answer-han':''}${r.unavailable ? ' chat-answer-unavailable' : ''}${r.profile ? ' chat-answer-champion' : ''}${r.chart?.labels.every(text => /^\d+月$/.test(text)) ? ' chat-answer-trend' : ''}" data-name="Article"${r.progressCard?` aria-label="${escape(r.title)}"`:''}>
         ${r.profile ? `<header class="chat-champion-profile">${r.profile.avatar ? `<img class="chat-champion-avatar" src="${escape(r.profile.avatar)}" alt="${escape(r.profile.name)}头像">` : `<span class="chat-champion-avatar chat-avatar-initial avatar-tone-${Number.isInteger(r.profile.avatarTone) && r.profile.avatarTone >= 0 && r.profile.avatarTone < 6 ? r.profile.avatarTone : 0}" aria-hidden="true">${escape((r.profile.name || '访').slice(0, 1))}</span>`}<div class="chat-profile-info"><div class="chat-profile-heading"><h2>${escape(r.profile.name)}</h2><span class="chat-profile-badge"><img src="assets/conversation-d3bb4.svg" alt="">${escape(r.profile.badge)}</span></div><p class="chat-profile-store">${escape(r.profile.store)}</p>${r.profile.role && r.profile.role !== '销售顾问' ? `<p class="chat-person-role">${escape(r.profile.role)}${r.profile.tenure ? ` · 入职约${escape(r.profile.tenure)}` : ''}</p>` : ''}</div></header>` : r.progressCard ? '' : `<h2>${escape(r.title)}</h2>`}
         ${paragraphMarkup(r.paragraphs, r)}
 
@@ -2170,14 +2413,7 @@ window.ChatConversations = (() => {
         ${r.libraryFiles?.length&&message.state==='complete' ? `<div class="chat-reply-files">${r.libraryFiles.filter(file=>file.document&&file.artifactId||/^assets\/conversation-materials\/[a-z0-9-]+\.(pdf|csv)$/.test(file.url)).map(file=>{const deleted=window.ArtifactVersions?.isDeleted(file);return `<div class="chat-artifact-file"><button type="button" data-chat-action="material-preview" data-material-key="${escape(file.key)}" ${deleted?'disabled':''} aria-label="查看文件：${escape(file.title||file.name)} V${file.version||1}"><img src="${chatFileIcon(file)}" alt=""><span><strong><span class="chat-file-title">${escape(file.title||file.name)}</span></strong><small>V${file.version||1} · ${deleted?'该版本已删除':`${escape(file.name.split('.').pop().toUpperCase())} · ${file.size?Math.max(1,Math.round(file.size/1024))+'KB · ':''}${escape(ArtifactVersions.formatTime(file.createdAt||message.createdAt))}`}</small></span></button></div>`}).join('')}</div>` : ''}
         ${!r.salesAnalysis ? tableMarkup : ''}
         ${r.sources.length ? `<section class="chat-source-disclosure"><button type="button" class="chat-sources" data-chat-action="sources" aria-controls="sources-${escape(message.id)}" aria-expanded="${this.expandedSources.has(message.id)}"><span><img src="assets/cff1a.svg" alt="">数据来源${r.progressCard?'':'·'+r.sources.length+'项'}</span><span><span class="source-toggle-label">${this.expandedSources.has(message.id) ? '收起' : '展开'}</span><img src="assets/289e6.svg" alt=""></span></button><ol class="chat-source-content" id="sources-${escape(message.id)}" ${this.expandedSources.has(message.id) ? '' : 'hidden'}>${r.sources.map((source, i) => `<li><h3>${String(i + 1).padStart(2, '0')} · ${escape(source.title)}</h3>${source.description.split('。').filter(Boolean).map(line => `<p>${escape(line)}</p>`).join('')}<p>数据更新时间：${escape(source.updated)}</p>${source.url ? `<a href="${escape(source.url)}" target="_blank" rel="noopener noreferrer">查看公开来源 ↗</a>` : ''}</li>`).join('')}</ol></section>` : ''}
-        <div class="chat-answer-actions" data-name="AnswerActions" data-current="${message === this.session.messages.findLast(item=>item.role==='assistant')}" ${message.state==='complete'&&message===this.session.messages.findLast(item=>item.role==='assistant')?'':'hidden'}>
-          <button data-chat-action="copy" aria-label="复制回答"><img src="assets/conversation-1dd93.svg" alt=""></button>
-          <button data-chat-action="like" aria-label="赞同回答" aria-pressed="${Boolean(message.liked)}"><img src="assets/${message.liked ? 'feedback-selected.svg' : 'conversation-47792.svg'}" alt=""></button>
-          <button data-chat-action="dislike" aria-label="不满意" aria-pressed="${Boolean(message.disliked)}"><img src="assets/${message.disliked ? 'feedback-selected.svg' : 'conversation-47792.svg'}" alt=""></button>
-          <button data-chat-action="share" aria-label="分享回答"><img src="assets/conversation-f917c.svg" alt=""></button>
-          <button data-chat-action="more" aria-label="更多操作" aria-haspopup="dialog" aria-expanded="false"><img src="assets/reply-more.svg" alt=""></button>
-          <button data-chat-action="regenerate" aria-label="重新生成回答" ${this.busy ? 'disabled' : ''}><img src="assets/conversation-0a9d0.svg" alt=""></button>
-        </div>
+        ${actionsMarkup}
       </article>`;
     }
     updateFeedbackIcons(message, animate) {
@@ -2491,7 +2727,7 @@ window.ChatConversations = (() => {
         if (!question) return;
         const context = question.reference?.context||preceding.findLast(item => item.role === 'assistant')?.reply.context || {};
         message.regeneration = { original: { reply: message.reply, state: message.state, ...(message.progress !== undefined ? { progress: message.progress } : {}) }, nextReply: question.attachments?.length ? { ...message.reply, context: { ...context, pending: null, journey: null, lastIntent: 'attachment' } } : question.dialogueUnderstanding && window.DemoUnderstanding ? DemoUnderstanding.reply(question.dialogueUnderstanding, context) : quoteAnswer(question.inputSource === 'voice' ? question.voice?.query || question.text : question.text,question.reference,context) };
-        if (!question.attachments?.length && !message.regeneration.nextReply.homeReply && !question.dialogueUnderstanding && window.DemoUnderstanding?.enabled) message.modelRequest = { text: question.text, context };
+        if (!question.attachments?.length && !message.regeneration.nextReply.homeReply && !message.regeneration.nextReply.leadConversionReply && !question.dialogueUnderstanding && window.DemoUnderstanding?.enabled) message.modelRequest = { text: question.text, context };
         message.state = 'pending'; delete message.progress; delete message.taskStatus;
         this.session.updated = Date.now();
         this.persist(); this.render(); this.finish(message);
