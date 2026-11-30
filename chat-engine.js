@@ -377,7 +377,7 @@ window.DemoChat = (() => {
     if (followups) response.followups = followups;
     return response;
   }
-  function normalizeReply(response) {
+  function normalizeReplyContent(response) {
     if(response.leadConversionReply)return window.LeadConversionChat?.normalizeReply(response)||response;
     if (response.homeReply) return window.HomeReplies?.normalizeReply(response) || response;
     // Refresh older simulated champion answers without changing employee permissions.
@@ -455,6 +455,28 @@ window.DemoChat = (() => {
       metrics: response.metrics?.map(([value, label]) => [value, clean(label)]),
       sources: (response.sources || []).filter(item => !(response.context?.personId && response.dataKind !== 'public' && item.kind === 'public')).map(item => ({ ...item, title: clean(item.title), description: clean(item.description) })),
     };
+  }
+  function normalizeReply(response) {
+    const result=normalizeReplyContent(response);
+    if(result.kind!=='answer'||result.unavailable||/无权|无权限/.test(result.title||'')||result.sources?.length)return result;
+    let sources;
+    const files=result.libraryFiles||[];
+    if(files.length||result.artifactReply||result.context?.artifact&&!result.context.salesContext&&!result.quote&&/文档|版本|保存|已整理/.test(result.title||'')){
+      const documents=files.length?files:[{title:'当前对话文档',version:result.context?.artifact?.version}];
+      sources=documents.map(file=>({kind:'conversation',title:`对话文档 · ${file.title||file.name||'当前文档'}${file.version?' · V'+file.version:''}`,
+        description:result.salesAnalysis||file.document?.kind==='sales-analysis'?'依据本对话保存的文档版本及其中的月度销量计算结果。销量为本 Demo 的模拟数据，未连接真实零售统计系统。':'依据本对话保存的文档版本和用户的修改要求整理，未引用外部数据资料。'}));
+    }else if(result.citations?.length){
+      sources=result.citations.map(citation=>({kind:'reference',title:citation.label||'正文引用资料',description:'本次回答引用的资料，详见正文中对应的原文依据。'}));
+    }else if(result.context?.lastIntent==='attachment'){
+      sources=[{kind:'conversation',title:'本轮用户上传的附件',description:'仅依据附件的名称、类型等上传信息确认接收；未读取或核验附件正文。'}];
+    }else if(result.quote||result.context?.salesContext){
+      sources=[{kind:'conversation',title:'对话信息与话术示例',description:'依据用户在当前对话提供的信息和内置话术示例整理，未引用已核验的经营数据或外部资料。'}];
+    }else if(result.salesAnalysis||result.metrics?.length||result.rows?.length||result.chart||result.profile||result.context?.personId){
+      sources=[{kind:'simulated',title:'本地演示场景数据',description:'依据当前演示场景的预设示例数据及其计算结果，非实时业务数据，未提供可核验的外部数据来源。'}];
+    }else{
+      sources=[{kind:'conversation',title:'本次对话',description:'依据本次提问和当前对话上下文整理，未引用外部资料或已核验的业务数据。'}];
+    }
+    return{...result,sources};
   }
   return { reply, normalizeReply };
 })();

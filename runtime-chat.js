@@ -1070,7 +1070,7 @@ window.DemoChat = (() => {
     if (followups) response.followups = followups;
     return response;
   }
-  function normalizeReply(response) {
+  function normalizeReplyContent(response) {
     if(response.leadConversionReply)return window.LeadConversionChat?.normalizeReply(response)||response;
     if (response.homeReply) return window.HomeReplies?.normalizeReply(response) || response;
     // Refresh older simulated champion answers without changing employee permissions.
@@ -1148,6 +1148,28 @@ window.DemoChat = (() => {
       metrics: response.metrics?.map(([value, label]) => [value, clean(label)]),
       sources: (response.sources || []).filter(item => !(response.context?.personId && response.dataKind !== 'public' && item.kind === 'public')).map(item => ({ ...item, title: clean(item.title), description: clean(item.description) })),
     };
+  }
+  function normalizeReply(response) {
+    const result=normalizeReplyContent(response);
+    if(result.kind!=='answer'||result.unavailable||/无权|无权限/.test(result.title||'')||result.sources?.length)return result;
+    let sources;
+    const files=result.libraryFiles||[];
+    if(files.length||result.artifactReply||result.context?.artifact&&!result.context.salesContext&&!result.quote&&/文档|版本|保存|已整理/.test(result.title||'')){
+      const documents=files.length?files:[{title:'当前对话文档',version:result.context?.artifact?.version}];
+      sources=documents.map(file=>({kind:'conversation',title:`对话文档 · ${file.title||file.name||'当前文档'}${file.version?' · V'+file.version:''}`,
+        description:result.salesAnalysis||file.document?.kind==='sales-analysis'?'依据本对话保存的文档版本及其中的月度销量计算结果。销量为本 Demo 的模拟数据，未连接真实零售统计系统。':'依据本对话保存的文档版本和用户的修改要求整理，未引用外部数据资料。'}));
+    }else if(result.citations?.length){
+      sources=result.citations.map(citation=>({kind:'reference',title:citation.label||'正文引用资料',description:'本次回答引用的资料，详见正文中对应的原文依据。'}));
+    }else if(result.context?.lastIntent==='attachment'){
+      sources=[{kind:'conversation',title:'本轮用户上传的附件',description:'仅依据附件的名称、类型等上传信息确认接收；未读取或核验附件正文。'}];
+    }else if(result.quote||result.context?.salesContext){
+      sources=[{kind:'conversation',title:'对话信息与话术示例',description:'依据用户在当前对话提供的信息和内置话术示例整理，未引用已核验的经营数据或外部资料。'}];
+    }else if(result.salesAnalysis||result.metrics?.length||result.rows?.length||result.chart||result.profile||result.context?.personId){
+      sources=[{kind:'simulated',title:'本地演示场景数据',description:'依据当前演示场景的预设示例数据及其计算结果，非实时业务数据，未提供可核验的外部数据来源。'}];
+    }else{
+      sources=[{kind:'conversation',title:'本次对话',description:'依据本次提问和当前对话上下文整理，未引用外部资料或已核验的业务数据。'}];
+    }
+    return{...result,sources};
   }
   return { reply, normalizeReply };
 })();
@@ -1885,7 +1907,7 @@ window.ChatConversations = (() => {
     if(reference&&/哪个.*(?:多|高)|哪种.*(?:多|高)|谁.*更多/.test(text)){
       const reply=reference.reply,chart=reply.chart;
       const pairs=chart&&chart.labels.length>1?chart.labels.map((label,i)=>[label,chart.values[i]]):(reply.metrics||[]).filter(([value,label])=>/^\d+$/.test(value)&&/交付.*辆/.test(label)).map(([value,label])=>[label.replace(/交付.*$/,''),Number(value)]);
-      if(pairs.length>1&&pairs.every(pair=>Number.isFinite(pair[1]))){const sorted=[...pairs].sort((a,b)=>b[1]-a[1]);return{kind:'answer',homeReply:true,homeReplyVersion:2,title:'根据引用内容进行对比',paragraphs:[`${sorted[0][0]}更多，为${sorted[0][1]}辆，比${sorted[1][0]}多${sorted[0][1]-sorted[1][1]}辆。`],context:structuredClone(context),sources:[],followups:[]}}
+      if(pairs.length>1&&pairs.every(pair=>Number.isFinite(pair[1]))){const sorted=[...pairs].sort((a,b)=>b[1]-a[1]);return{kind:'answer',homeReply:true,homeReplyVersion:2,title:'根据引用内容进行对比',paragraphs:[`${sorted[0][0]}更多，为${sorted[0][1]}辆，比${sorted[1][0]}多${sorted[0][1]-sorted[1][1]}辆。`],context:structuredClone(context),sources:reply.sources||[],followups:[]}}
     }
     return DemoChat.reply(text,context);
   }
@@ -2412,7 +2434,7 @@ window.ChatConversations = (() => {
         ${explanation ? `<div class="chat-sales-analysis">${salesScopeMarkup(explanation.scope)}${tableMarkup}${explanation.sections.map(section=>`<section class="chat-sales-section"><h3>${escape(section.title)}</h3>${paragraphMarkup(section.paragraphs,r)}${paragraphMarkup(section.items.map(text=>'• '+text),r)}</section>`).join('')}${salesScopeMarkup(explanation.notes)}<p class="chat-paragraph">${emphasisMarkup(r.salesAnalysis.closing,r)}</p></div>` : ''}
         ${r.libraryFiles?.length&&message.state==='complete' ? `<div class="chat-reply-files">${r.libraryFiles.filter(file=>file.document&&file.artifactId||/^assets\/conversation-materials\/[a-z0-9-]+\.(pdf|csv)$/.test(file.url)).map(file=>{const deleted=window.ArtifactVersions?.isDeleted(file);return `<div class="chat-artifact-file"><button type="button" data-chat-action="material-preview" data-material-key="${escape(file.key)}" ${deleted?'disabled':''} aria-label="查看文件：${escape(file.title||file.name)} V${file.version||1}"><img src="${chatFileIcon(file)}" alt=""><span><strong><span class="chat-file-title">${escape(file.title||file.name)}</span></strong><small>V${file.version||1} · ${deleted?'该版本已删除':`${escape(file.name.split('.').pop().toUpperCase())} · ${file.size?Math.max(1,Math.round(file.size/1024))+'KB · ':''}${escape(ArtifactVersions.formatTime(file.createdAt||message.createdAt))}`}</small></span></button></div>`}).join('')}</div>` : ''}
         ${!r.salesAnalysis ? tableMarkup : ''}
-        ${r.sources.length ? `<section class="chat-source-disclosure"><button type="button" class="chat-sources" data-chat-action="sources" aria-controls="sources-${escape(message.id)}" aria-expanded="${this.expandedSources.has(message.id)}"><span><img src="assets/cff1a.svg" alt="">数据来源${r.progressCard?'':'·'+r.sources.length+'项'}</span><span><span class="source-toggle-label">${this.expandedSources.has(message.id) ? '收起' : '展开'}</span><img src="assets/289e6.svg" alt=""></span></button><ol class="chat-source-content" id="sources-${escape(message.id)}" ${this.expandedSources.has(message.id) ? '' : 'hidden'}>${r.sources.map((source, i) => `<li><h3>${String(i + 1).padStart(2, '0')} · ${escape(source.title)}</h3>${source.description.split('。').filter(Boolean).map(line => `<p>${escape(line)}</p>`).join('')}<p>数据更新时间：${escape(source.updated)}</p>${source.url ? `<a href="${escape(source.url)}" target="_blank" rel="noopener noreferrer">查看公开来源 ↗</a>` : ''}</li>`).join('')}</ol></section>` : ''}
+        ${r.sources.length ? `<section class="chat-source-disclosure"><button type="button" class="chat-sources" data-chat-action="sources" aria-controls="sources-${escape(message.id)}" aria-expanded="${this.expandedSources.has(message.id)}"><span><img src="assets/cff1a.svg" alt="">数据来源${r.progressCard?'':'·'+r.sources.length+'项'}</span><span><span class="source-toggle-label">${this.expandedSources.has(message.id) ? '收起' : '展开'}</span><img src="assets/289e6.svg" alt=""></span></button><ol class="chat-source-content" id="sources-${escape(message.id)}" ${this.expandedSources.has(message.id) ? '' : 'hidden'}>${r.sources.map((source, i) => `<li><h3>${String(i + 1).padStart(2, '0')} · ${escape(source.title)}</h3>${source.description.split('。').filter(Boolean).map(line => `<p>${escape(line)}</p>`).join('')}${source.updated?`<p>数据更新时间：${escape(source.updated)}</p>`:''}${source.url ? `<a href="${escape(source.url)}" target="_blank" rel="noopener noreferrer">查看公开来源 ↗</a>` : ''}</li>`).join('')}</ol></section>` : ''}
         ${actionsMarkup}
       </article>`;
     }
