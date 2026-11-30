@@ -6,7 +6,7 @@ window.DemoDocumentMotion=(()=>{
   const embedded=window.parent!==window&&new URLSearchParams(location.search).get('readerLayer')==='1';
   if(embedded)document.documentElement.classList.add('reader-embedded');
   const directReader=document.body?.dataset.page==='library'||/library\.html$/.test(location.pathname);
-  if(directReader&&new URLSearchParams(location.search).has('preview'))document.documentElement.classList.add('reader-entry');
+  if(directReader&&new URLSearchParams(location.search).has('preview')){document.documentElement.classList.add('reader-entry');if(phone)document.documentElement.classList.add('reader-preparing');}
   const restoredReader=history.state?.documentLayer&&history.state.documentLayerURL;
   if(restoredReader)document.documentElement.classList.add('reader-restoring');
   let localBusy=false,localLeaving=false,layer,announced=false;
@@ -20,12 +20,23 @@ window.DemoDocumentMotion=(()=>{
   function ready(){if(embedded&&!announced&&document.querySelector('.materials-file-page[open] .materials-preview-body>:first-child')){announced=true;send('ready');}}
   async function run(mode,update){
     if(localBusy)return;localBusy=true;
+    if(phone&&mode==='open')document.documentElement.classList.add('reader-preparing');
     try{
       const reader=document.querySelector('.materials-file-page');
       if(embedded){await update();ready();return;}
-      if(mode==='open'){await update();const surface=document.querySelector('.materials-file-page');if(surface?.open){const a=await slide(surface,'open');a.cancel();}}
+      if(mode==='open'){
+        await update();const surface=document.querySelector('.materials-file-page');
+        if(surface?.open){
+          // Let the full-page layout and its ResizeObserver settle before its first visible frame.
+          if(phone)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          surface.getBoundingClientRect();
+          const entering=slide(surface,'open');
+          document.documentElement.classList.remove('reader-preparing');
+          const a=await entering;a.cancel();
+        }
+      }
       else{const a=reader?.open?await slide(reader,'close'):null;localLeaving=phone&&directReader&&new URLSearchParams(location.search).get('from')==='chat';await update();if(!localLeaving)a?.cancel();}
-    }finally{localBusy=false;}
+    }finally{document.documentElement.classList.remove('reader-preparing');localBusy=false;}
   }
   function fitLayer(){
     if(!layer)return;
