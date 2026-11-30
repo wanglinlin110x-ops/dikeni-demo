@@ -2052,6 +2052,7 @@ window.ChatConversations = (() => {
       this.render();
       host.addEventListener('click', event => this.action(event));
       this.setupReplyTools();
+      this.setupLeadWindowHelp();
       this.setupTurnNavigation();
       this.setupMessageMenu();
       this.restoreArtifactEdit();
@@ -2061,6 +2062,31 @@ window.ChatConversations = (() => {
       window.addEventListener('pageshow', event => {
         if (event.persisted && this.suspended) { this.session = read().sessions.find(s=>s.id===this.session.id)||this.session; this.suspended = false; this.render(); this.resumeGeneration(); }
       });
+    }
+    setupLeadWindowHelp(){
+      const close=()=>this.host.querySelectorAll('.chat-lead-window-help[open]').forEach(help=>help.open=false);
+      const fit=help=>{
+        if(!help.open||!help.isConnected)return;
+        const panel=help.querySelector('p'),anchor=help.querySelector('summary'),card=help.closest('.chat-lead-window'),recent=help.closest('.chat-lead-recent');
+        const box=card.getBoundingClientRect(),bounds=recent.getBoundingClientRect(),trigger=anchor.getBoundingClientRect(),scale=box.width/card.offsetWidth;
+        const margin=24*scale,width=Math.min(520*scale,bounds.width-margin*2),left=Math.max(bounds.left+margin,Math.min(trigger.left,bounds.right-margin-width));
+        panel.style.width=width/scale+'px';panel.style.left=(left-box.left)/scale+'px';
+        const screen=this.host.closest('.design-screen'),article=help.closest('.chat-answer').getBoundingClientRect(),header=screen?.querySelector('[data-name="Header"]')?.getBoundingClientRect(),composer=screen?.querySelector('.s149')?.getBoundingClientRect();
+        const viewport=window.visualViewport,topLimit=Math.max(article.top+8*scale,header?.bottom||0,viewport?.offsetTop||0)+8*scale;
+        const bottomLimit=Math.min(article.bottom-8*scale,composer?.top||innerHeight,viewport?viewport.offsetTop+viewport.height:innerHeight)-8*scale;
+        panel.style.maxHeight=Math.max(44*scale,bottomLimit-topLimit)/scale+'px';
+        const height=panel.getBoundingClientRect().height;
+        let top=trigger.bottom+12*scale;
+        if(top+height>bottomLimit)top=trigger.top-12*scale-height;
+        top=Math.max(topLimit,Math.min(top,bottomLimit-height));panel.style.top=(top-box.top)/scale+'px';
+      };
+      document.addEventListener('click',event=>{
+        const help=event.target.closest?.('.chat-lead-window-help');
+        this.host.querySelectorAll('.chat-lead-window-help[open]').forEach(open=>{if(open!==help)open.open=false});
+        if(help&&this.host.contains(help)&&event.target.closest('summary'))requestAnimationFrame(()=>fit(help));
+      });
+      document.addEventListener('keydown',event=>{if(event.key==='Escape')close()});
+      this.scroller?.addEventListener('scroll',close,{passive:true});window.addEventListener('resize',close);
     }
     restoreArtifactEdit(){
       let selected;try{selected=JSON.parse(sessionStorage.getItem('demo-artifact-edit'));if(!selected||selected.sessionId!==this.session.id)return;sessionStorage.removeItem('demo-artifact-edit')}catch{return}
