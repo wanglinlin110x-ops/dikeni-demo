@@ -1285,14 +1285,20 @@ body:is([data-page="index"],[data-page="input"]) .s28{background:#f9f9f9;border-
 body:is([data-page="index"],[data-page="input"]) .s30{font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-weight:500;font-size:28px;line-height:38px;color:#101210;white-space:nowrap}
 body:is([data-page="index"],[data-page="input"]) .home-figma-icon{width:36px;height:36px}
 body:is([data-page="index"],[data-page="input"]) .home-figma-icon img{position:static;transform:none;width:auto;height:auto;max-width:none}
-.chat-target-progress{margin:24px 0;padding:24px;border-radius:20px;background:#f9f9f9}
-.chat-target-progress>div{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap}
-.chat-target-progress strong{font-size:48px;line-height:1.3;color:#07b1c7}
-.chat-target-progress span,.chat-target-progress p{font-size:26px;line-height:40px;color:#777}
-.chat-target-progress progress{display:block;appearance:none;width:100%;height:12px;margin:20px 0;border:0;border-radius:6px;overflow:hidden;background:#e8e8e8;accent-color:#07b1c7}
-.chat-target-progress progress::-webkit-progress-bar{background:#e8e8e8}
-.chat-target-progress progress::-webkit-progress-value{background:#07b1c7;border-radius:6px}
-.chat-target-progress progress::-moz-progress-bar{background:#07b1c7;border-radius:6px}
+/* Figma 343:2797 — shared target completion reply. */
+body[data-page="conversation"] .chat-thread .chat-answer.chat-answer-target{gap:40px;padding:40px 24px 32px}
+body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-paragraph{margin:0;font-size:32px;line-height:50px}
+body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-paragraph strong{font-weight:400}
+.chat-target-progress{display:flex;flex-direction:column;gap:24px;width:100%;margin:0;padding:0;background:transparent}
+.chat-target-progress>h3{margin:0;font-size:36px;line-height:56px;font-weight:500;color:#101210}
+.chat-target-progress>.chat-target-percentage{font-size:80px;line-height:80px;font-weight:500;color:#101210}
+body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-sales-scope{padding-left:24px;border-left:3px solid #d4d4d4;color:#777;font-size:28px;line-height:40px}
+body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-sales-scope::before{display:none}
+body[data-page="conversation"] .chat-thread .chat-answer.chat-answer-target>.chat-source-disclosure{margin-top:-8px}
+.font-large body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-paragraph{font-size:38px;line-height:58px}
+.font-large .chat-target-progress>h3{font-size:42px;line-height:64px}
+.font-large .chat-target-progress>.chat-target-percentage{font-size:88px;line-height:96px}
+.font-large body[data-page="conversation"] .chat-thread .chat-answer-target>.chat-sales-scope{font-size:32px;line-height:48px}
 
 /* Library entry shares the primary history row geometry (750px design canvas). */
 .history-main,.history-library{height:88px;padding:16px;gap:14px}
