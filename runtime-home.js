@@ -2409,19 +2409,26 @@ window.ChatConversations = (() => {
     return {scope,notes,sections:(analysis.sections||[]).filter(section=>section.title!=='统计口径与注意事项')};
   }
   const salesScopeMarkup=lines=>lines.length?`<blockquote class="chat-sales-scope">${lines.map(text=>`<p>${escape(text)}</p>`).join('')}</blockquote>`:'';
+  const headingMarkup=(title,level='h2')=>`<div class="chat-reply-heading"><${level}>${escape(title)}</${level}></div>`;
+  function salesMetadata(explanation){
+    const range=explanation.scope.find(line=>/^时间范围[：:]/.test(line))||'';
+    const parts=range.replace(/^时间范围[：:]\s*/,'').split(/[；;]/);
+    return{period:parts[0]?.replace(/[。]$/,'')||'',notes:[...parts.slice(1),...explanation.scope.filter(line=>line!==range),...explanation.notes].filter(Boolean)};
+  }
   function targetProgressMarkup(reply) {
     const card=reply.progressCard,delta=card.value-card.target;
     const scope=card.scope||reply.sources.map(source=>source.description.match(/范围[：:]\s*([^。；]+)/)?.[1]).find(Boolean);
     const updated=card.updated||reply.sources.find(source=>source.updated)?.updated;
     const unit=card.unit||(/订单/.test(card.label)?'单':'辆');
     const notes=[scope?`统计范围：${scope}；单位：${unit}。`:'',updated?`更新时间：${updated}`:''].filter(Boolean);
-    return `<section class="chat-target-progress" aria-label="${escape(card.label)}"><h3>${escape(card.label)}</h3><strong class="chat-target-percentage">${escape((card.value/card.target*100).toFixed(1))}%</strong><div class="chat-metrics"><div><span>目标</span><strong>${escape(card.target)}</strong></div><div><span>已完成</span><strong>${escape(card.value)}</strong></div><div data-metric-kind="${delta>0?'change':'value'}"><span>${delta>=0?'超额完成':'待完成'}</span><strong>${escape(Math.abs(delta))}</strong></div></div></section>${salesScopeMarkup(notes)}`;
+    const period=card.period||reply.paragraphs?.join(' ').match(/\d{4}年\d{1,2}月(?:截至\d{1,2}日)?/)?.[0]||(updated&&/^\d{4}-\d\d-\d\d/.test(updated)?`${updated.slice(0,4)}年${Number(updated.slice(5,7))}月截至${Number(updated.slice(8,10))}日`:'');
+    return `<section class="chat-target-progress" aria-label="${escape(card.label)}">${headingMarkup(card.label,'h3')}<strong class="chat-target-percentage">${escape((card.value/card.target*100).toFixed(1))}%</strong><div class="chat-metrics"><div><span>目标</span><strong>${escape(card.target)}</strong></div><div><span>已完成</span><strong>${escape(card.value)}</strong></div><div data-metric-kind="${delta>0?'change':'value'}"><span>${delta>=0?'超额完成':'待完成'}</span><strong>${escape(Math.abs(delta))}</strong></div></div></section>${salesScopeMarkup(period?['统计周期：'+period]:[])}`;
   }
   function leadSummaryMarkup(summary){
     const info='<img src="assets/settings-about-outline.svg" alt="">',chevron='<img class="chat-lead-chevron" src="assets/289e6.svg" alt="">';
     return `<p class="chat-paragraph chat-lead-summary">${escape(summary.summary)}</p>
-      <section class="chat-lead-primary"><h3>${escape(summary.heading)}</h3><strong class="chat-lead-rate">${escape(summary.rate)}</strong>
-      <blockquote class="chat-lead-scope"><p>统计周期：${escape(summary.period)}</p><p>指标口径：${escape(summary.formula)}</p></blockquote></section>
+      <section class="chat-lead-primary">${headingMarkup(summary.heading,'h3')}<strong class="chat-lead-rate">${escape(summary.rate)}</strong>
+      <blockquote class="chat-lead-scope"><p>统计周期：${escape(summary.period)}</p></blockquote></section>
       ${summary.recent.length?`<section class="chat-lead-recent"><h3>近期线索转订率</h3><div class="chat-lead-windows">${summary.recent.map(window=>`<div class="chat-lead-window"><div class="chat-lead-window-label"><span>${escape(window.label)}</span><details class="chat-lead-window-help"><summary aria-label="${escape(window.label)}统计说明">${info}</summary><p>${escape(window.dates)}，有效线索${escape(window.leads.toLocaleString('zh-CN'))}条，大订订单${escape(window.orders.toLocaleString('zh-CN'))}笔。</p></details></div><strong>${metricMarkup(window.rate)}</strong><p class="chat-lead-window-dates">${escape(window.dates)}</p></div>`).join('')}</div></section>`:''}
       <div class="chat-lead-disclosures"><details class="chat-lead-disclosure"><summary><img src="assets/cff1a.svg" alt=""><span>数据来源</span>${chevron}</summary><dl><dt>数据来源：</dt><dd>${escape(summary.source)}</dd></dl></details></div>`;
   }
@@ -2965,9 +2972,10 @@ window.ChatConversations = (() => {
       if(r.leadSummary)return `<article tabindex="0" class="chat-answer chat-answer-lead" data-name="Article" aria-label="${escape(r.title)}">${leadSummaryMarkup(r.leadSummary)}${actionsMarkup}</article>`;
       const rawTableMarkup = r.rows && !r.profile ? `<div class="chat-table-wrap${r.artifactReply&&r.headers.length>3?' artifact-table-wide':''}"><table><thead><tr>${r.headers.map(text => `<th>${escape(text)}</th>`).join('')}</tr></thead><tbody>${r.rows.map(row => `<tr>${row.map(text => `<td>${/^[-+]?\d+(?:[,.]\d+)*%?$/.test(String(text)) ? `<strong>${escape(text)}</strong>` : emphasisMarkup(text, r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
       const explanation=r.salesAnalysis?salesNotes(r.salesAnalysis):null;
+      const metadata=explanation?salesMetadata(explanation):null;
       const tableMarkup=r.salesAnalysis&&rawTableMarkup?`<section class="chat-table-card" aria-label="月度零售销量表格"><div class="chat-table-toolbar"><span>表格</span><div><button type="button" data-chat-action="table-copy" aria-label="复制表格"><img src="assets/96cd7.svg" alt=""></button><button type="button" data-chat-action="table-expand" aria-label="展开表格"><img src="assets/table-expand.svg" alt=""></button></div></div>${rawTableMarkup}</section>`:rawTableMarkup;
       return `<article tabindex="0" class="chat-answer${r.leadConversionReply?' chat-answer-lead':''}${r.progressCard?' chat-answer-target':''}${r.salesAnalysis?' chat-answer-sales':''}${r.artifactReply?' chat-answer-artifact':''}${r.context?.homeScenario?.key==='hanChampion'?' chat-answer-han':''}${r.unavailable ? ' chat-answer-unavailable' : ''}${r.profile ? ' chat-answer-champion' : ''}${r.chart?.labels.every(text => /^\d+月$/.test(text)) ? ' chat-answer-trend' : ''}" data-name="Article"${r.progressCard?` aria-label="${escape(r.title)}"`:''}>
-        ${r.profile ? `<header class="chat-champion-profile">${r.profile.avatar ? `<img class="chat-champion-avatar" src="${escape(r.profile.avatar)}" alt="${escape(r.profile.name)}头像">` : `<span class="chat-champion-avatar chat-avatar-initial avatar-tone-${Number.isInteger(r.profile.avatarTone) && r.profile.avatarTone >= 0 && r.profile.avatarTone < 6 ? r.profile.avatarTone : 0}" aria-hidden="true">${escape((r.profile.name || '访').slice(0, 1))}</span>`}<div class="chat-profile-info"><div class="chat-profile-heading"><h2>${escape(r.profile.name)}</h2><span class="chat-profile-badge"><img src="assets/conversation-d3bb4.svg" alt="">${escape(r.profile.badge)}</span></div><p class="chat-profile-store">${escape(r.profile.store)}</p>${r.profile.role && r.profile.role !== '销售顾问' ? `<p class="chat-person-role">${escape(r.profile.role)}${r.profile.tenure ? ` · 入职约${escape(r.profile.tenure)}` : ''}</p>` : ''}</div></header>` : r.progressCard ? '' : `<h2>${escape(r.title)}</h2>`}
+        ${r.profile ? `<header class="chat-champion-profile">${r.profile.avatar ? `<img class="chat-champion-avatar" src="${escape(r.profile.avatar)}" alt="${escape(r.profile.name)}头像">` : `<span class="chat-champion-avatar chat-avatar-initial avatar-tone-${Number.isInteger(r.profile.avatarTone) && r.profile.avatarTone >= 0 && r.profile.avatarTone < 6 ? r.profile.avatarTone : 0}" aria-hidden="true">${escape((r.profile.name || '访').slice(0, 1))}</span>`}<div class="chat-profile-info"><div class="chat-profile-heading"><h2>${escape(r.profile.name)}</h2><span class="chat-profile-badge"><img src="assets/conversation-d3bb4.svg" alt="">${escape(r.profile.badge)}</span></div><p class="chat-profile-store">${escape(r.profile.store)}</p>${r.profile.role && r.profile.role !== '销售顾问' ? `<p class="chat-person-role">${escape(r.profile.role)}${r.profile.tenure ? ` · 入职约${escape(r.profile.tenure)}` : ''}</p>` : ''}</div></header>` : r.progressCard ? '' : metadata ? headingMarkup(r.title) : `<h2>${escape(r.title)}</h2>`}
         ${paragraphMarkup(r.paragraphs, r)}
 
         ${r.unavailable && message === this.session.messages.at(-1) ? `<div class="followup-options unavailable-options" aria-label="可以尝试的问题">${r.followups.map(text => `<button data-chat-action="followup">${escape(text)}</button>`).join('')}</div>` : ''}
@@ -2985,7 +2993,7 @@ window.ChatConversations = (() => {
         ${r.chart ? this.renderChart(message) : ''}
         ${r.chart?.note ? `<p class="chat-paragraph">${emphasisMarkup(r.chart.note, r)}</p>` : ''}
         ${r.libraryImage && /^assets\/(?:conversation-materials\/zhou-champion\.svg|library-materials\/material-\d{2}\.webp|album-samples\/IMG_\d+\.PNG|library-samples\/(?:champion-current|champion-previous|model-deliveries|test-drive|followup-checklist)\.webp)$/.test(r.libraryImage.src) ? `<figure class="chat-library-image"><button type="button" data-chat-action="material-preview" data-material-key="${escape(r.libraryImage.key||r.libraryImage.src.split('/').pop().replace(/\.\w+$/,''))}" aria-label="查看图片：${escape(r.libraryImage.name)}"><img width="${Number.isFinite(r.libraryImage.width)&&r.libraryImage.width>0?r.libraryImage.width:720}" height="${Number.isFinite(r.libraryImage.height)&&r.libraryImage.height>0?r.libraryImage.height:720}" src="${escape(r.libraryImage.src)}" alt="${escape(r.libraryImage.name)}" loading="eager" decoding="async"></button><figcaption>${escape(r.libraryImage.name)}<small class="chat-image-version">V${r.libraryImage.version||1} · ${escape(ArtifactVersions.formatTime(r.libraryImage.createdAt||message.createdAt))}</small></figcaption></figure>` : ''}
-        ${explanation ? `<div class="chat-sales-analysis">${salesScopeMarkup(explanation.scope)}${tableMarkup}${explanation.sections.map(section=>`<section class="chat-sales-section"><h3>${escape(section.title)}</h3>${paragraphMarkup(section.paragraphs,r)}${paragraphMarkup(section.items.map(text=>'• '+text),r)}</section>`).join('')}${salesScopeMarkup(explanation.notes)}<p class="chat-paragraph">${emphasisMarkup(r.salesAnalysis.closing,r)}</p></div>` : ''}
+        ${explanation ? `<div class="chat-sales-analysis">${salesScopeMarkup(metadata.period?['统计周期：'+metadata.period]:[])}${tableMarkup}${explanation.sections.map(section=>`<section class="chat-sales-section"><h3>${escape(section.title)}</h3>${paragraphMarkup(section.paragraphs,r)}${paragraphMarkup(section.items.map(text=>'• '+text),r)}</section>`).join('')}<p class="chat-paragraph">${emphasisMarkup(r.salesAnalysis.closing,r)}</p></div>` : ''}
         ${r.libraryFiles?.length&&message.state==='complete' ? `<div class="chat-reply-files">${r.libraryFiles.filter(file=>file.document&&file.artifactId||/^assets\/conversation-materials\/[a-z0-9-]+\.(pdf|csv)$/.test(file.url)).map(file=>{const deleted=window.ArtifactVersions?.isDeleted(file);return `<div class="chat-artifact-file"><button type="button" data-chat-action="material-preview" data-material-key="${escape(file.key)}" ${deleted?'disabled':''} aria-label="查看文件：${escape(file.title||file.name)} V${file.version||1}"><img src="${chatFileIcon(file)}" alt=""><span><strong><span class="chat-file-title">${escape(file.title||file.name)}</span></strong><small>V${file.version||1} · ${deleted?'该版本已删除':`${escape(file.name.split('.').pop().toUpperCase())} · ${file.size?Math.max(1,Math.round(file.size/1024))+'KB · ':''}${escape(ArtifactVersions.formatTime(file.createdAt||message.createdAt))}`}</small></span></button></div>`}).join('')}</div>` : ''}
         ${!r.salesAnalysis ? tableMarkup : ''}
         ${r.sources.length ? `<section class="chat-source-disclosure"><button type="button" class="chat-sources" data-chat-action="sources" aria-controls="sources-${escape(message.id)}" aria-expanded="${this.expandedSources.has(message.id)}"><span><img src="assets/cff1a.svg" alt="">数据来源${r.progressCard?'':'·'+r.sources.length+'项'}</span><span><span class="source-toggle-label">${this.expandedSources.has(message.id) ? '收起' : '展开'}</span><img src="assets/289e6.svg" alt=""></span></button><ol class="chat-source-content" id="sources-${escape(message.id)}" ${this.expandedSources.has(message.id) ? '' : 'hidden'}>${r.sources.map((source, i) => `<li><h3>${String(i + 1).padStart(2, '0')} · ${escape(source.title)}</h3>${source.description.split('。').filter(Boolean).map(line => `<p>${escape(line)}</p>`).join('')}${source.updated?`<p>数据更新时间：${escape(source.updated)}</p>`:''}${source.url ? `<a href="${escape(source.url)}" target="_blank" rel="noopener noreferrer">查看公开来源 ↗</a>` : ''}</li>`).join('')}</ol></section>` : ''}
@@ -3725,7 +3733,7 @@ window.VoiceUnderstanding = (() => {
           <nav class="history-list" aria-label="对话列表">
             <div class="history-primary"><button class="history-main"><span class="history-mascot" aria-hidden="true"><span class="history-mascot-background"></span><span class="history-mascot-crop"><img class="history-mascot-image" src="assets/history-mascot.png" alt=""></span></span>主对话</button>
             <button class="history-library"><span class="history-library-icon"><img src="assets/history-library-rounded.svg" alt=""></span>资料库</button><button class="history-project" hidden><img src="assets/history-project-folder.svg" alt="">项目</button></div><img class="history-divider" src="assets/history-divider.svg" alt="">
-            <div class="history-pinned-list"></div><h3 class="history-recent-title">最近</h3>
+            <div class="history-pinned-list"></div>
 
           </nav>
         </div>
@@ -4024,12 +4032,11 @@ window.VoiceUnderstanding = (() => {
     const sessions = allSessions.filter(session=>!session.isMainChat);
     let previousGroup;
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
     sessions.forEach(session => {
       const date = new Date(session.updated || 0);
-      const group = date >= today ? '今天' : date >= yesterday ? '昨天' : '更早';
+      const group = date >= today ? '今天' : '最近';
       if (!session.pinned && group !== previousGroup) {
-        const heading = document.createElement('p'); heading.className = 'history-date-group'; heading.textContent = group; list.append(heading); previousGroup = group;
+        const heading = document.createElement('h3'); heading.className = 'history-date-group'; heading.textContent = group; list.append(heading); previousGroup = group;
       }
       const button = document.createElement('button');
       button.className = 'history-recent';

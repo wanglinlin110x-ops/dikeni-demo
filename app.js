@@ -343,7 +343,7 @@
           <nav class="history-list" aria-label="对话列表">
             <div class="history-primary"><button class="history-main"><span class="history-mascot" aria-hidden="true"><span class="history-mascot-background"></span><span class="history-mascot-crop"><img class="history-mascot-image" src="assets/history-mascot.png" alt=""></span></span>主对话</button>
             <button class="history-library"><span class="history-library-icon"><img src="assets/history-library-rounded.svg" alt=""></span>资料库</button><button class="history-project" hidden><img src="assets/history-project-folder.svg" alt="">项目</button></div><img class="history-divider" src="assets/history-divider.svg" alt="">
-            <div class="history-pinned-list"></div><h3 class="history-recent-title">最近</h3>
+            <div class="history-pinned-list"></div>
 
           </nav>
         </div>
@@ -642,12 +642,11 @@
     const sessions = allSessions.filter(session=>!session.isMainChat);
     let previousGroup;
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
     sessions.forEach(session => {
       const date = new Date(session.updated || 0);
-      const group = date >= today ? '今天' : date >= yesterday ? '昨天' : '更早';
+      const group = date >= today ? '今天' : '最近';
       if (!session.pinned && group !== previousGroup) {
-        const heading = document.createElement('p'); heading.className = 'history-date-group'; heading.textContent = group; list.append(heading); previousGroup = group;
+        const heading = document.createElement('h3'); heading.className = 'history-date-group'; heading.textContent = group; list.append(heading); previousGroup = group;
       }
       const button = document.createElement('button');
       button.className = 'history-recent';
