@@ -1,13 +1,15 @@
 /* Documents are local layers. The source page never navigates or becomes a backdrop. */
 window.DemoDocumentMotion=(()=>{
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const phone=(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.userAgentData?.mobile===true)&&innerWidth<=900;
+  if(phone)document.documentElement.classList.add('reader-phone');
   const embedded=window.parent!==window&&new URLSearchParams(location.search).get('readerLayer')==='1';
   if(embedded)document.documentElement.classList.add('reader-embedded');
   const directReader=document.body?.dataset.page==='library'||/library\.html$/.test(location.pathname);
   if(directReader&&new URLSearchParams(location.search).has('preview'))document.documentElement.classList.add('reader-entry');
   const restoredReader=history.state?.documentLayer&&history.state.documentLayerURL;
   if(restoredReader)document.documentElement.classList.add('reader-restoring');
-  let localBusy=false,layer,announced=false;
+  let localBusy=false,localLeaving=false,layer,announced=false;
   function send(type,extra={}){if(embedded)parent.postMessage({source:'demo-document-layer',type,...extra},location.origin);}
   async function slide(element,mode){
     const open=mode==='open',animation=element.animate([{transform:open?'translateY(100%)':'translateY(0)'},{transform:open?'translateY(0)':'translateY(100%)'}],{duration:reduced()?1:open?280:220,easing:open?'cubic-bezier(.22,1,.36,1)':'cubic-bezier(.4,0,1,1)',fill:'both'});
@@ -21,8 +23,8 @@ window.DemoDocumentMotion=(()=>{
     try{
       const reader=document.querySelector('.materials-file-page');
       if(embedded){await update();ready();return;}
-      if(mode==='open'){await update();if(reader?.open){const a=await slide(reader,'open');a.cancel();}}
-      else{const a=reader?.open?await slide(reader,'close'):null;await update();a?.cancel();}
+      if(mode==='open'){await update();const surface=document.querySelector('.materials-file-page');if(surface?.open){const a=await slide(surface,'open');a.cancel();}}
+      else{const a=reader?.open?await slide(reader,'close'):null;localLeaving=phone&&directReader&&new URLSearchParams(location.search).get('from')==='chat';await update();if(!localLeaving)a?.cancel();}
     }finally{localBusy=false;}
   }
   function fitLayer(){
@@ -48,6 +50,8 @@ window.DemoDocumentMotion=(()=>{
     if(nextURL)location.assign(nextURL);
   }
   function open(href,recordHistory=true,restoring=false){
+    // A phone reader owns its page so the source conversation cannot remain underneath it.
+    if(phone){location.assign(href);return;}
     if(layer)return;const shell=document.querySelector('body>.screen-shell');if(!shell){location.assign(href);return;}
     const url=new URL(href,location.href);if(url.origin!==location.origin)return;
     url.searchParams.set('readerLayer','1');
@@ -68,5 +72,6 @@ window.DemoDocumentMotion=(()=>{
   window.addEventListener('resize',fitLayer);window.addEventListener('scroll',fitLayer,{passive:true});
   window.visualViewport?.addEventListener('resize',fitLayer);window.visualViewport?.addEventListener('scroll',fitLayer);
   window.addEventListener('keydown',event=>{if(event.key==='Escape'&&layer&&!layer.closing){if(history.state?.documentLayer)history.back();else dismiss();}});
-  return{open,ready,remember,restore,run,embedded,closeEmbedded:()=>send('close'),navigate:href=>embedded?send('navigate',{href}):location.assign(href),busy:()=>localBusy,leaving:()=>false};
+  window.addEventListener('pageshow',event=>{if(phone&&event.persisted){localLeaving=false;document.querySelector('.materials-file-page')?.getAnimations().forEach(a=>a.cancel());const close=document.querySelector('.materials-close');if(close)close.disabled=false;}});
+  return{open,ready,remember,restore,run,embedded,phone,closeEmbedded:()=>send('close'),navigate:href=>embedded?send('navigate',{href}):location.assign(href),busy:()=>localBusy,leaving:()=>localLeaving};
 })();
