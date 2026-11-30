@@ -63,7 +63,8 @@ window.ConversationMaterials=(()=>{
       {key:'trend',title:'近6个月销量趋势',turns:[['近6个月销量趋势',{...DemoChat.reply('近6个月销量趋势'),libraryImage:{src:'assets/library-materials/material-16.webp',name:'销量趋势图表示意',width:1600,height:1067,key:'material-16'}}]]},
       {key:'price',title:'客户说有点贵，怎么接？',turns:[['客户说有点贵，怎么接？',DemoChat.reply('客户说有点贵，怎么接？')]]}
     ];
-    return entries.map((entry,index)=>({id:'initial-history-'+entry.key+'-v1',title:entry.title,initialHistoryEntry:true,updated:Date.now()-(index+1)*60000,context:entry.turns.at(-1)[1].context,messages:entry.turns.flatMap(([text,reply])=>[{id:crypto.randomUUID(),role:'user',text},{id:crypto.randomUUID(),role:'assistant',state:'complete',reply}])}));
+    const recent=new Date();recent.setHours(-12,0,0,0);
+    return entries.map((entry,index)=>({id:'initial-history-'+entry.key+'-v1',title:entry.title,initialHistoryEntry:true,updated:index>=2?recent.getTime()-index*60000:Date.now()-(index+1)*60000,context:entry.turns.at(-1)[1].context,messages:entry.turns.flatMap(([text,reply])=>[{id:crypto.randomUUID(),role:'user',text},{id:crypto.randomUUID(),role:'assistant',state:'complete',reply}])}));
   }
   return{catalog,get,decorate,followup,hanReply,repairGeneratedSessions,initialSessions};
 })();

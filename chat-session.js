@@ -111,6 +111,16 @@ window.ChatConversations = (() => {
     const entries=candidates.filter(entry=>!(data.deletedIds||[]).includes(entry.id)&&!data.sessions.some(session=>session.id===entry.id||comparable(session.messages.find(message=>message.role==='user')?.text)===comparable(entry.title)));
     let next={...data,sessions:[...data.sessions,...entries],initialHistoryVersion:1},changed=data.initialHistoryVersion!==1||entries.length>0;
     if(window.ArtifactVersions){const recovery=ArtifactVersions.recoverHistory(next);next={...recovery.data,artifactHistoryVersion:1};changed||=recovery.changed||data.artifactHistoryVersion!==1}
+    if(!data.historyDateDemoVersion){
+      const recent=new Date();recent.setHours(-12,0,0,0);
+      const examples=new Map([['initial-history-trend-v1','近6个月销量趋势'],['initial-history-price-v1','客户说有点贵，怎么接？']]);
+      next={...next,historyDateDemoVersion:1,sessions:next.sessions.map(session=>{
+        const title=examples.get(session.id),[question,answer]=session.messages;
+        // Migrate only untouched examples; real follow-ups and regenerations keep their dates.
+        if(!title||!session.initialHistoryEntry||session.customTitle||session.messages.length!==2||question?.text!==title||answer?.state!=='complete'||answer.taskStatus||answer.regeneration)return session;
+        return{...session,updated:recent.getTime()-(session.id==='initial-history-price-v1'?4:3)*60000};
+      })};changed=true;
+    }
     if(!changed)return data;
     try{localStorage.setItem(key,JSON.stringify(next));return next}catch{return data}
   }
