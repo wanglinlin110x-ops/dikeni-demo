@@ -2,6 +2,7 @@
 window.DemoMotion = (() => {
   // Block browser selection/callouts on UI without intercepting custom long-press handlers.
   const allowsTextInteraction = target => {
+    if(target.closest('.reply-share-preview-image'))return true;
     if (target.closest('input,textarea,[contenteditable="true"]')) return true;
     return Boolean(target.closest('.chat-user>p,.chat-answer,[data-name="Article"],.clarification-card')) && !target.closest('button,[role="button"],a,img,svg,video');
   };

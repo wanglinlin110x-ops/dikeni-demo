@@ -719,6 +719,7 @@ window.ChatConversations = (() => {
           this.moreMessageId=message.id;await this.action({target:button,event,preventDefault(){}});this.moreMessageId=null;return;
         }
         if(action==='copy'||action==='share'){
+          if(action==='share'){window.DemoReplyShare.open(this,message);return;}
           try{if(action==='share'&&navigator.share&&(!navigator.canShare||navigator.canShare({text:message.text})))await navigator.share({text:message.text});else{await navigator.clipboard.writeText(message.text||'');this.onError(action==='copy'?'已复制问题':'问题已复制，可粘贴分享')}}catch(error){if(error.name!=='AbortError')this.onError('操作未完成，请重试')}return;
         }
         if(action==='followup'){
@@ -974,13 +975,7 @@ window.ChatConversations = (() => {
         // Opening the form alone is not negative feedback.
         this.onFeedback?.(message, !button.closest('.chat-answer-actions')||button.closest('.chat-answer-actions').hidden ? article : button);
       } else if (action === 'share') {
-        const data = { title: message.reply.title, text: article?.innerText||[message.reply?.title,...(message.reply?.paragraphs||[])].filter(Boolean).join('\n') };
-        try {
-          if (navigator.share && (!navigator.canShare || navigator.canShare(data))) await navigator.share(data);
-          else { await navigator.clipboard.writeText(data.text); this.onError('回答内容已复制，可粘贴分享'); }
-        } catch (error) {
-          if (error.name !== 'AbortError') this.onError('分享未完成，请使用复制按钮分享回答');
-        }
+        window.DemoReplyShare.open(this,message);
       } else if (action === 'regenerate') {
         if (this.busy) return;
         if(message.questionDeleted){this.onError('原提问已删除，无法重新生成这条回答');return}

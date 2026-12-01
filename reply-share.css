@@ -1,0 +1,50 @@
+/* A phone-page sharing flow; the source conversation stays mounted underneath. */
+.reply-share-view{position:absolute;inset:88px 0 68px;z-index:30;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;color:#101210}
+.mobile-layout .reply-share-view{top:var(--safe-top,0px);bottom:0}
+.reply-share-header{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none;height:120px;padding:0 24px;background:#fff}
+.reply-share-header h2{flex:1;min-width:0;margin:0;text-align:center;font-size:36px;line-height:52px;font-weight:500}
+.reply-share-close,.reply-share-header-space{display:flex;align-items:center;justify-content:center;flex:none;width:88px;height:88px;padding:0;border:0;background:transparent;color:#101210;font-size:32px;line-height:48px}
+.reply-share-close img{width:48px;height:48px}
+.reply-share-selection{flex:1;min-height:0;overflow:auto;padding:24px;overscroll-behavior:contain;background:#fff}
+.reply-share-choice{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:16px;min-width:0;margin-bottom:32px}
+.reply-share-checkbox{position:relative;display:grid;place-items:center;width:44px;min-height:88px;cursor:pointer}
+.reply-share-checkbox::before{content:"";position:absolute;inset:0 -16px}
+.reply-share-checkbox input{appearance:none;position:relative;width:40px;height:40px;margin:0;border:2px solid #c6c9cc;border-radius:50%;background:#fff;cursor:pointer}
+.reply-share-checkbox input:checked{border-color:#07b1c7;background:#07b1c7}
+.reply-share-checkbox input:checked::after{content:"";position:absolute;left:11px;top:6px;width:12px;height:20px;border:solid white;border-width:0 4px 4px 0;transform:rotate(42deg)}
+.reply-share-checkbox input:focus-visible{outline:3px solid #07b1c7;outline-offset:4px}
+.reply-share-choice-content{min-width:0;cursor:pointer}
+.reply-share-choice-content>*{pointer-events:none}
+.reply-share-choice-content .chat-answer{width:100%;min-width:0}
+.reply-share-footer{display:flex;flex-direction:column;gap:16px;flex:none;padding:24px;padding-bottom:max(24px,var(--safe-bottom,0px));border-top:1px solid #ededf0;background:#fff}
+.reply-share-primary{display:flex;align-items:center;justify-content:center;min-height:88px;width:100%;padding:18px 24px;border:0;border-radius:48px;background:#07b1c7;color:white;font-size:32px;line-height:48px;text-align:center;text-decoration:none;font-weight:500}
+.reply-share-primary:disabled{background:#d7dcdd;color:#fff;cursor:default}
+.reply-share-status:empty{display:none}
+.reply-share-status{margin:0;font-size:26px;line-height:40px;color:#777}
+.reply-share-preview{flex:1;min-height:0;overflow:auto;padding:32px;background:#eef0f3;overscroll-behavior:contain}
+.reply-share-preview-image{display:block;width:100%;height:auto;border-radius:24px;background:#fff;box-shadow:0 8px 32px #2731480d;-webkit-touch-callout:default!important;-webkit-user-select:auto!important;user-select:auto!important;touch-action:pan-y}
+.reply-share-save-hint{margin:0;color:#777;font-size:26px;line-height:40px;text-align:center}
+.reply-share-again{align-self:center;min-height:64px;padding:8px 24px;background:transparent;border:0;color:#777;font-size:28px;line-height:44px}
+.reply-share-paper{box-sizing:border-box;width:750px;padding:40px 32px;background:white;color:#101210;font-family:"PingFang SC",Arial,sans-serif}
+.reply-share-paper-heading{display:flex;align-items:center;gap:20px;margin-bottom:40px}
+.reply-share-paper-heading img{flex:none;width:56px;height:56px;border-radius:16px}
+.reply-share-paper-heading h1{min-width:0;margin:0;font-size:32px;line-height:48px;font-weight:500;overflow-wrap:anywhere}
+.reply-share-paper>.chat-thread{display:flex;flex-direction:column;gap:32px;min-height:0}
+.reply-share-paper .chat-user p{background:#07b1c7;color:#fff}
+.reply-share-signature{margin:40px 0 0;text-align:center;font-size:24px;line-height:36px;color:#999}
+.reply-share-capture{position:fixed;left:-10000px;top:0;z-index:-1;zoom:1!important;transform:none!important;pointer-events:none}
+.reply-share-paper .chat-answer{width:100%;min-width:0}
+.reply-share-paper .chat-table-wrap{width:100%!important;overflow:visible!important;max-width:none!important;padding:0!important}
+.reply-share-paper .chat-table-wrap table{width:100%!important;min-width:0!important;table-layout:fixed!important}
+.reply-share-paper .chat-table-wrap th,.reply-share-paper .chat-table-wrap td{min-width:0!important;width:auto!important;padding:16px 10px!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:24px!important;line-height:36px!important}
+.reply-share-paper .chat-table-wrap th:first-child{width:18%!important}
+.reply-share-paper .chat-table-toolbar>div{display:none!important}
+.reply-share-paper .chat-reply-heading{display:block}
+.reply-share-paper .chat-reply-note{display:block;margin-top:16px;width:100%}
+.reply-share-paper details>summary{display:none!important}
+.reply-share-paper .chat-reply-note-panel{position:static!important;width:auto!important;max-height:none!important;padding:0 0 0 20px;border:0;border-left:3px solid #d4d4d4;border-radius:0;background:transparent;box-shadow:none;font-size:28px;line-height:40px;color:#777;overflow:visible!important}
+.reply-share-paper .chat-source-content{display:block!important;height:auto!important;opacity:1!important;overflow:visible!important}
+.reply-share-paper .chat-sources>span:last-child{display:none}
+
+.reply-share-paper .chat-sales-section>h3::before,.reply-share-paper .chat-sales-section .chat-answer-list>li::before,.reply-share-paper .chat-sales-scope::before{display:none!important}
+.reply-share-paper .chat-sales-scope{border-left:3px solid #e1e1e1}
