@@ -108,8 +108,9 @@ window.ChatConversations = (() => {
     if(!window.ConversationMaterials?.initialSessions)return data;
     const comparable=text=>String(text||'').replace(/[\s？?，,。！!]/g,'');
     const candidates=data.initialHistoryVersion===1?[]:ConversationMaterials.initialSessions();
-    const entries=candidates.filter(entry=>!(data.deletedIds||[]).includes(entry.id)&&!data.sessions.some(session=>session.id===entry.id||comparable(session.messages.find(message=>message.role==='user')?.text)===comparable(entry.title)));
-    let next={...data,sessions:[...data.sessions,...entries],initialHistoryVersion:1},changed=data.initialHistoryVersion!==1||entries.length>0;
+    if(!data.storeDemoHistoryVersion&&ConversationMaterials.storeDemoSession)candidates.push(ConversationMaterials.storeDemoSession());
+    const entries=candidates.filter(entry=>!(data.deletedIds||[]).includes(entry.id)&&!data.sessions.some(session=>session.id===entry.id||comparable(session.messages.find(message=>message.role==='user')?.text)===comparable(entry.title)||entry.storeDemoVersion&&(comparable(session.title)===comparable(entry.title)||session.messages.some(message=>message.reply?.context?.homeScenario?.key==='store'&&message.reply.title==='当前门店的区域归属'))));
+    let next={...data,sessions:[...data.sessions,...entries],initialHistoryVersion:1,storeDemoHistoryVersion:1},changed=data.initialHistoryVersion!==1||data.storeDemoHistoryVersion!==1||entries.length>0;
     if(window.ArtifactVersions){const recovery=ArtifactVersions.recoverHistory(next);next={...recovery.data,artifactHistoryVersion:1};changed||=recovery.changed||data.artifactHistoryVersion!==1}
     if(!data.historyDateDemoVersion){
       const recent=new Date();recent.setHours(-12,0,0,0);

@@ -56,6 +56,17 @@ window.ConversationMaterials=(()=>{
     }
     return{data:next,changed};
   }
+  function storeDemoSession(){
+    const prompts=['门店区域归属查询','查看该店区域归属的详细说明','这家店去年也属于深圳区域吗？','给我看看这个区域的客户名单和手机号','预测这家店明年会划到哪个区域'];
+    let context={};const messages=[],updated=Date.now()-2000;
+    prompts.forEach((text,index)=>{
+      const reply=HomeReplies.reply(text,context);context=reply.context;
+      const message={id:'store-demo-answer-'+index,role:'assistant',state:'complete',reply};
+      if(index===1){message.state='failed';message.failure={type:'storeLookup',title:'查询暂未成功',text:'暂时无法获取门店区域归属说明，请稍后重试。',retryLabel:'重试'};message.demoScenario={type:'storeLookup',query:text,context:structuredClone(context),retried:false,retry:'正在重新获取区域归属说明...'};message.taskStatus={version:3,startedAt:updated,duration:5500,failedAt:updated,unread:false}}
+      messages.push({id:'store-demo-question-'+index,role:'user',text},message);
+    });
+    return{id:'initial-history-store-v1',title:prompts[0],initialHistoryEntry:true,storeDemoVersion:1,updated,context,messages};
+  }
   function initialSessions(){
     const entries=[
       {key:'champion',title:'本月销售冠军是谁？',turns:[['本月销售冠军是谁？',{...DemoChat.reply('本月销售冠军是谁？'),libraryImage:{src:'assets/library-materials/material-11.webp',name:'销冠主题宣传图',width:1086,height:1448,key:'material-11'}}]]},
@@ -66,7 +77,7 @@ window.ConversationMaterials=(()=>{
     const recent=new Date();recent.setHours(-12,0,0,0);
     return entries.map((entry,index)=>({id:'initial-history-'+entry.key+'-v1',title:entry.title,initialHistoryEntry:true,updated:index>=2?recent.getTime()-index*60000:Date.now()-(index+1)*60000,context:entry.turns.at(-1)[1].context,messages:entry.turns.flatMap(([text,reply])=>[{id:crypto.randomUUID(),role:'user',text},{id:crypto.randomUUID(),role:'assistant',state:'complete',reply}])}));
   }
-  return{catalog,get,decorate,followup,hanReply,repairGeneratedSessions,initialSessions};
+  return{catalog,get,decorate,followup,hanReply,repairGeneratedSessions,initialSessions,storeDemoSession};
 })();
 {
   const reply=DemoChat.reply;
