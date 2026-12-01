@@ -59,14 +59,13 @@ window.DemoTaskStatus = (() => {
   }
   const definitions={
     timeout:{title:'门店目标统计超时',text:'该店本月目标完成情况未能在规定时间内汇总，本次查询已停止。请重新汇总。',delay:12000,label:'正在汇总门店本月目标...'},
+    storeLookup:{title:'查询暂未成功',text:'暂时无法获取门店区域归属说明，请稍后重试。',delay:5500,retryLabel:'重试',label:'正在获取区域归属说明...'},
     offline:{title:'网络连接已断开',text:'当前设备无法连接网络，本次回答已中断。已生成的内容会保留，请恢复网络后重试。',label:'正在连接服务...'},
     service:{title:'门店排名服务暂不可用',text:'销售排名服务暂时无法返回该店销售顾问的交付排名，本次查询未完成。请稍后重试。',delay:6500,label:'正在查询该店销售排名...'},
     empty:{title:'未收到区域归属说明',text:'门店档案查询已结束，但未返回可展示的区域归属详细说明。本次查询未完成，请重新查询。',delay:5500,label:'正在获取区域归属说明...'}
   };
   const scenarios=[
-    {type:'timeout',text:'该店本月目标完成情况',query:'该店本月目标完成情况',labels:['正在确认当前门店...','正在汇总本月订单与目标...','正在等待目标统计结果...'],at:[0,1800,6500],retry:'正在重新汇总门店目标...'},
-    {type:'service',text:'该店销售排名',query:'该店销售排名',labels:['正在确认门店排名范围...','正在查询销售顾问交付排名...'],at:[0,1800],retry:'正在重新查询门店排名...'},
-    {type:'empty',text:'查看该店区域归属的详细说明',query:'查看该店区域归属的详细说明',labels:['正在定位门店组织档案...','正在获取区域归属详细说明...'],at:[0,1400],retry:'正在重新获取区域归属说明...'}
+    {type:'storeLookup',text:'查看该店区域归属的详细说明',query:'查看该店区域归属的详细说明',labels:['正在定位门店组织档案...','正在获取区域归属详细说明...'],at:[0,1400],retry:'正在重新获取区域归属说明...'}
   ];
   function configure(message,chat){
     const preceding=chat.session.messages.slice(0,chat.session.messages.indexOf(message)),root=preceding.findLast(m=>m.role==='assistant'&&m.state==='complete'&&m.reply?.context?.homeScenario?.key==='store'&&m.reply.title==='当前门店的区域归属');
@@ -74,7 +73,7 @@ window.DemoTaskStatus = (() => {
     const text=String(question(message,chat)?.text||'').replace(/[\s，,。？?！!]/g,'');
     const scenario=scenarios.find(item=>item.text===text);if(!scenario)return;
     message.demoScenario={type:scenario.type,query:scenario.query,context:structuredClone(root.reply.context),retried:false,retry:scenario.retry};
-    message.reply=DemoChat.reply(scenario.query,root.reply.context);message.reply.followups=[scenario.type==='timeout'?'该店销售排名':scenario.type==='service'?'查看该店区域归属的详细说明':'近6个月销量趋势'];
+    message.reply=DemoChat.reply(scenario.query,root.reply.context);
     delete message.modelRequest;
     Object.assign(message.taskStatus,{duration:definitions[scenario.type].delay,at:scenario.at,labels:scenario.labels});
   }
@@ -141,18 +140,25 @@ window.DemoTaskStatus = (() => {
   }
   function setFailure(message,type,unread=true){message.state='failed';message.failure={type,...definitions[type]};delete message.modelRequest;if(message.taskStatus){message.taskStatus.unread=unread;message.taskStatus.failedAt=Date.now();}}
   function fail(chat,message,type){if(!['pending','streaming'].includes(message.state))return;clearTimeout(chat.timer);clearInterval(chat.taskTimer);chat.modelRun?.controller.abort();chat.modelRun=null;setFailure(message,type,!viewing(chat));chat.persist();chat.render();chat.onBusy(false);}
+  function statusCardContent(title,paragraphs,actions){
+    return `<div class="response-failure-heading"><img class="response-failure-icon" src="assets/response-warning-info.svg" width="40" height="40" alt="" aria-hidden="true"><p class="response-failure-title">${escape(title)}</p></div><div class="response-failure-content">${paragraphs.map(text=>`<p class="response-failure-description">${escape(text)}</p>`).join('')}<div class="response-failure-actions">${actions}</div></div>`;
+  }
+  function renderOutcome(reply){
+    const actions=(reply.outcomeActions||[]).map(text=>`<button type="button" data-chat-action="followup">${escape(text)}</button>`).join('');
+    return `<article tabindex="0" class="response-failure chat-store-outcome" data-name="Article" data-outcome="${escape(reply.storeOutcome)}">${statusCardContent(reply.title,reply.paragraphs||[],actions)}</article>`;
+  }
   function renderFailure(message,chat){
-    const f=message.failure||definitions.service;
+    const f=['empty','storeLookup'].includes(message.demoScenario?.type)?definitions.storeLookup:message.failure||definitions.service;
     const severity='error';
-    const icon='<img class="response-failure-icon" src="assets/response-warning-info.svg" width="40" height="40" alt="" aria-hidden="true">';
     const retryIcon='<img class="response-retry-icon" src="assets/response-regenerate.svg" width="38" height="38" alt="" aria-hidden="true">';
-    const retryLabel='重新生成';
-    return `<div class="chat-response" data-message-id="${escape(message.id)}" data-generation-state="failed">${message.progress>0?chat.renderReply(message):''}<section class="response-failure" data-severity="${severity}" role="status"><div class="response-failure-heading">${icon}<p class="response-failure-title">${escape(f.title)}</p></div><div class="response-failure-content"><p class="response-failure-description">${escape(f.text)}</p><button type="button" data-task-retry="${escape(message.id)}">${retryIcon}<span>${retryLabel}</span></button></div></section></div>`;
+    const retryLabel=f.retryLabel||'重新生成';
+    const actions=`<button type="button" data-task-retry="${escape(message.id)}">${retryIcon}<span>${retryLabel}</span></button>`;
+    return `<div class="chat-response" data-message-id="${escape(message.id)}" data-generation-state="failed">${message.progress>0?chat.renderReply(message):''}<section class="response-failure" data-severity="${severity}" role="status">${statusCardContent(f.title,[f.text],actions)}</section></div>`;
   }
 
 
   function attach(chat){live=chat;if(viewing(chat)){let changed=false;for(const message of chat.session.messages){if(['complete','failed','interrupted'].includes(message.state)&&message.taskStatus?.unread){message.taskStatus.unread=false;changed=true}}if(changed)chat.persist();}chat.host.addEventListener('click',event=>{const button=event.target.closest('[data-task-retry]');if(!button||chat.busy)return;const message=chat.session.messages.find(m=>m.id===button.dataset.taskRetry);if(!message||message.state!=='failed')return;if(navigator.onLine===false){chat.onError('请恢复网络后重试');return;}delete message.failure;delete message.progress;delete message.taskStatus;message.state='pending';if(message.demoScenario)message.demoScenario.retried=true;ensure(message,chat);if(message.demoScenario){Object.assign(message.taskStatus,{duration:2600,at:[0,900,1900],labels:[message.demoScenario.retry,'正在整理查询结果...','正在组织回答...']});}else message.taskStatus.duration=0;chat.persist();chat.render();chat.finish(message);});}
   window.addEventListener('offline',()=>{const message=live?.session.messages.find(m=>['pending','streaming'].includes(m.state));if(message&&!live.suspended)fail(live,message,'offline');});
   setInterval(poll,500);
-  return {render,start,ensure,delay,complete,reconcile,decorate,attach,fail,renderFailure,configure,intercept};
+  return {render,start,ensure,delay,complete,reconcile,decorate,attach,fail,renderFailure,renderOutcome,configure,intercept};
 })();

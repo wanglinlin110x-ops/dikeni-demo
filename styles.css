@@ -876,7 +876,7 @@ body:is([data-page="index"],[data-page="input"]) .design-screen.home-keyboard .s
 /* Sales guidance and inspectable knowledge citations; existing page styles stay intact. */
 body[data-page="conversation"] .chat-answer-note{margin:0;color:#888;font-size:24px;line-height:36px;overflow-wrap:anywhere}
 .chat-script{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
-.chat-script h3,.chat-next-step h3{margin:0;font-size:28px;line-height:42px;font-weight:600}
+.chat-script h3,.chat-next-step h3,.chat-notice-heading{margin:0;font-size:28px;line-height:42px;font-weight:600}
 .chat-script blockquote{align-self:stretch;margin:0;padding-left:20px;border-left:3px solid #c5c7c8;font-size:30px;line-height:46px;overflow-wrap:anywhere}
 .chat-copy-script{display:inline-flex;align-items:center;gap:8px;align-self:flex-end;padding:6px 12px;border:1px solid #dce0e1;border-radius:12px;background:white;color:#444;font-size:22px;line-height:32px}
 .chat-copy-script img{width:24px;height:24px}
@@ -1116,7 +1116,7 @@ img,svg,video{-webkit-user-drag:none}
 .font-large body[data-page="conversation"] .chat-thread .chat-metrics .metric-percentage{line-height:72px}
 .font-large body[data-page="conversation"] .chat-thread .chat-metrics>div>span{font-size:30px;line-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .font-large body[data-page="conversation"] .chat-thread .chat-table-wrap table{font-size:30px;line-height:46px}
-.font-large body[data-page="conversation"] .chat-thread :is(.chat-source-content h3,.chat-trend h3,.chat-script h3,.chat-next-step h3){font-size:34px;line-height:50px}
+.font-large body[data-page="conversation"] .chat-thread :is(.chat-source-content h3,.chat-trend h3,.chat-script h3,.chat-next-step h3,.chat-notice-heading){font-size:34px;line-height:50px}
 .font-large body[data-page="conversation"] .chat-thread :is(.chat-source-content p,.chat-source-content a,.chat-answer-note,.chat-chart-column>small,.chat-chart-column>span){font-size:30px;line-height:46px;overflow-wrap:anywhere}
 .font-large body[data-page="conversation"] .chat-thread :is(.followup-section h2,.clarification-card legend){font-size:36px;line-height:54px}
 .font-large body[data-page="conversation"] .chat-thread :is(.followup-options button,.clarification-options button){font-size:34px;line-height:50px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
@@ -1590,3 +1590,11 @@ body[data-page="conversation"] .chat-thread .chat-answer-sales{gap:32px;padding-
 /* Shared account avatar from Figma228:1320 and232:1727. */
 .account-avatar{position:relative;display:block;flex:0 0 72px;width:72px;height:72px;overflow:hidden;border-radius:36px;background:#a6e5ed;pointer-events:none}
 .account-avatar>img{position:absolute;left:0;top:14px;display:block;max-width:none;pointer-events:none}
+
+/* The same version tag is used in chat files and document history. */
+.chat-artifact-file>button:first-child>span{flex:1;min-width:0}
+.chat-artifact-file>button:first-child .chat-file-meta{display:flex;align-items:center;justify-content:flex-start;gap:16px;width:100%;--version-tag-scale:var(--version-display-scale,2)}
+.chat-file-details{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.chat-artifact-file .file-version-badge{display:inline-flex;flex:0 0 auto;flex-direction:row;gap:0;width:auto}
+.chat-artifact-file .chat-file-details{display:block;flex:1 1 auto}

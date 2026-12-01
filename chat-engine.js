@@ -458,7 +458,7 @@ window.DemoChat = (() => {
   }
   function normalizeReply(response) {
     const result=normalizeReplyContent(response);
-    if(result.kind!=='answer'||result.unavailable||/无权|无权限/.test(result.title||'')||result.sources?.length)return result;
+    if(result.kind!=='answer'||result.storeOutcome||result.unavailable||/无权|无权限/.test(result.title||'')||result.sources?.length)return result;
     let sources;
     const files=result.libraryFiles||[];
     if(files.length||result.artifactReply||result.context?.artifact&&!result.context.salesContext&&!result.quote&&/文档|版本|保存|已整理/.test(result.title||'')){

@@ -1,5 +1,6 @@
 // Reading size uses the shared preference; the remaining settings stay presentation-only.
 (() => {
+  document.querySelector('.settings-account h2').textContent=DemoAccess.displayName;
   const back=document.querySelector('.settings-back');
   let returnURL=new URL('index.html#sidebar-settings',location.href);
   try{const saved=sessionStorage.getItem('demo-settings-return'),url=new URL(saved||'index.html',location.href);if(url.origin===location.origin&&/\/(?:index|input|conversation)\.html$/.test(url.pathname)){url.hash='sidebar-settings';returnURL=url}}catch{}

@@ -50,7 +50,7 @@ window.ArtifactVersions=(()=>{
   function seedSession(){
     const artifactId='demo-customer-followup',questions=['整理方程豹钛7 2026年月度零售销量','补充环比增量和环比增速','补充月度解读和总结'];let doc;
     const messages=questions.flatMap((text,i)=>{doc=documentFor(doc,text);const createdAt=`2026-11-23T10:${String(i*5).padStart(2,'0')}:00+08:00`,file=fileFor(artifactId,i+1,doc,createdAt,i||null,true);file.url=`assets/conversation-materials/customer-followup-v${i+1}.pdf`;file.size=0;return[{id:`artifact-demo-u${i+1}`,role:'user',text,createdAt},{id:`artifact-demo-a${i+1}`,role:'assistant',state:'complete',createdAt,reply:replyFor(file)}]});
-    return{id:'initial-history-followup-versions-v1',title:questions[0],initialHistoryEntry:true,documentDemoTopic:3,updated:Date.now()-500,messages,context:messages.at(-1).reply.context};
+    return{id:'initial-history-followup-versions-v1',title:DemoAccess.titleText(questions[0]),initialHistoryEntry:true,documentDemoTopic:3,updated:Date.now()-500,messages,context:messages.at(-1).reply.context};
   }
   function recoverHistory(data){
     const id='initial-history-followup-versions-v1';if(data.deletedIds?.includes(id))return{data,changed:false};
@@ -156,11 +156,37 @@ window.ArtifactVersions=(()=>{
   }
     const last=session.messages.at(-1);if(last?.reply?.artifactReply)session.context={...session.context,artifact:last.reply.context.artifact};return session;
   }
+  const versionBadgeCSS='.file-version-badge{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap;padding:calc(2px * var(--version-tag-scale,1)) calc(7px * var(--version-tag-scale,1));border-radius:calc(6px * var(--version-tag-scale,1));font-size:calc(12px * var(--version-tag-scale,1));line-height:calc(18px * var(--version-tag-scale,1));font-weight:400;background:#f5f5f5;color:#777}.file-version-badge.is-current{background:#e3f7f9;color:#009fb4}';
+  if(typeof document!=='undefined'){const style=document.createElement('style');style.dataset.versionBadge='';style.textContent=versionBadgeCSS;document.head.append(style)}
+  function versionBadgeHTML(version,current=false){const label='V'+(Number(version)||1);return `<span class="file-version-badge${current?' is-current':''}" aria-label="${label}${current?'，当前打开版本':''}">${label}</span>`}
+  const documentMetaCSS='.document-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;line-height:20px;color:#999;margin:0 0 22px}.document-author{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.document-meta-right{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;white-space:nowrap}';
+  function documentMetaHTML(item){const author=DemoAccess.displayName.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));return `<div class="meta document-meta"><span class="document-author">${author}</span><span class="document-meta-right"><time>${formatTime(item.createdAt)}修改</time>${versionBadgeHTML(item.version,true)}</span></div>`}
+  const namesKey=()=> 'demo-document-names-v1:'+DemoAccess.storageScope;
+  function displayFile(file){
+    let title;try{const names=JSON.parse(localStorage.getItem(namesKey())||'{}'),key=file.artifactId||file.key;if(names&&Object.hasOwn(names,key)&&typeof names[key]==='string')title=names[key]}catch{}
+    if(!file.document&&(file.type?.startsWith('image/')||/\.(?:webp|png|jpe?g|svg|heic)(?:[?#].*)?$/i.test(file.name||file.url||'')))return file;
+    const shownTitle=DemoAccess.titleText(title||file.title||file.document?.title||file.name)||'未命名文档';
+    const extension=String(file.name||'').match(/\.[^.]+$/)?.[0]||'.pdf';
+    return{...file,title:shownTitle,displayName:shownTitle,name:title?shownTitle+(file.artifactId&&file.version?'_V'+file.version:'')+extension:DemoAccess.titleText(file.name)||shownTitle+extension};
+  }
+  function renameFile(file,title){
+    title=DemoAccess.titleText(title);
+    if(!title)throw Error('请输入文档名称');
+    if(title.length>80)throw Error('文档名称最多80个字');
+    if(/[\\/:*?"<>|]/.test(title))throw Error('名称不能包含正反斜杠、冒号、星号、问号、引号、尖括号或竖线');
+    if(isDeleted(file))throw Error('这个版本已删除，请选择可用文档');
+    const key=file.artifactId||file.key;if(!key)throw Error('无法定位文档');
+    let names;try{names=JSON.parse(localStorage.getItem(namesKey())||'{}')}catch{names={}}
+    if(!names||typeof names!=='object'||Array.isArray(names))names={};
+    localStorage.setItem(namesKey(),JSON.stringify({...names,[key]:title}));
+    window.dispatchEvent(new CustomEvent('demo-document-name-changed'));
+    return displayFile(file);
+  }
   const stateKey=()=> 'demo-library-images-v1:'+DemoAccess.storageScope;
   function isDeleted(item){try{return JSON.parse(localStorage.getItem(stateKey())||'{}').deleted?.some(key=>key===item.key||key===item.legacyKey)||false}catch{return false}}
   // Render a portable PDF with the device's Chinese font; each revision is self-contained.
   async function blob(file){
-    const doc=file.document,pages=[];let canvas,ctx,y;
+    const doc={...file.document,title:displayFile(file).displayName||file.document.title},pages=[];let canvas,ctx,y;
     const nextPage=()=>{canvas=document.createElement('canvas');canvas.width=1190;canvas.height=1684;ctx=canvas.getContext('2d');ctx.scale(2,2);ctx.fillStyle='#fff';ctx.fillRect(0,0,595,842);ctx.fillStyle='#07b1c7';ctx.fillRect(0,0,595,8);y=56;pages.push(canvas)};nextPage();
     const line=(text,size=12,color='#202828')=>{let chunk='';const draw=()=>{if(y+size>790)nextPage();ctx.font=`${size}px Arial,"PingFang SC",sans-serif`;ctx.fillStyle=color;ctx.fillText(chunk,42,y);y+=size+13;chunk=''};for(const char of String(text)){ctx.font=`${size}px Arial,"PingFang SC",sans-serif`;if(ctx.measureText(chunk+char).width>510)draw();chunk+=char}draw()};
     line(doc.title,23);line(`V${file.version} · ${formatTime(file.createdAt)}${file.baseVersion?' · 基于V'+file.baseVersion+'修改':''}`,11,'#777');y+=14;
@@ -174,5 +200,5 @@ window.ArtifactVersions=(()=>{
     for(const image of pages){const page=objects.length+1,picture=page+1,content=page+2,jpeg=Uint8Array.from(atob(image.toDataURL('image/jpeg',.88).split(',')[1]),c=>c.charCodeAt(0)),commands='q 595 0 0 842 0 0 cm /I Do Q';kids.push(page+' 0 R');objects.push(enc.encode(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /I ${picture} 0 R >> >> /Contents ${content} 0 R >>`),join([enc.encode(`<< /Type /XObject /Subtype /Image /Width 1190 /Height 1684 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`),jpeg,enc.encode('\nendstream')]),enc.encode(`<< /Length ${commands.length} >>\nstream\n${commands}\nendstream`))}
     objects[1]=enc.encode(`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`);const parts=[enc.encode('%PDF-1.4\n')],offsets=[0];let offset=parts[0].length;objects.forEach((obj,i)=>{offsets.push(offset);const part=join([enc.encode(`${i+1} 0 obj\n`),obj,enc.encode('\nendobj\n')]);parts.push(part);offset+=part.length});parts.push(enc.encode(`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${offset}\n%%EOF`));return new Blob(parts,{type:'application/pdf'});
   }
-  return{formatTime,seedSession,recoverHistory,resolve,stamp,isDeleted,blob};
+  return{formatTime,seedSession,recoverHistory,resolve,stamp,isDeleted,blob,displayFile,renameFile,versionBadgeHTML,versionBadgeCSS,documentMetaCSS,documentMetaHTML,get namesKey(){return namesKey()}};
 })();

@@ -25,6 +25,7 @@
   }) : null;
   if (isChatFlow) {
     setupOverlays();
+    const accountName=$('.history-user>span');if(accountName)accountName.textContent=DemoAccess.displayName;
   }
   const activeLink = $(`a[href="${page}.html"]`, nav);
   activeLink?.setAttribute('aria-current', 'page');
@@ -45,7 +46,7 @@
     });
   }
   $('.nav-toggle').onclick = () => nav.classList.toggle('open');
-  if (fromRecent) {
+  if (page === 'conversation') {
     const button = $('[data-name="Button - 返回助手首页"]');
     if (button) { button.dataset.name = 'Button - 打开菜单'; button.querySelector('img').src = 'assets/home-menu-v2.svg'; }
   }
@@ -741,6 +742,7 @@
     $('.design-screen').style.zoom = String(width / 750);
     shell.style.width = (mobile ? mobileWidth : width) + 'px';
     const canvas = document.querySelector('.design-screen');
+    canvas.style.setProperty('--version-display-scale',String(750 / width));
     canvas.style.setProperty('--home-keyboard-gap', `${56 * 750 / width}px`);
     canvas.style.setProperty('--home-keyboard-composer', `${50 * 750 / width}px`);
     canvas.style.setProperty('--voice-tap-target', `${44 * 750 / width}px`);

@@ -103,7 +103,7 @@ body[data-page="library"]{font-family:Arial,"PingFang SC",sans-serif;font-size:1
 .file-menu-actions{width:280px;max-width:100%;border-radius:13px;overflow:hidden;background:#fff;box-shadow:0 5px 20px #1c29331a}
 .file-menu-actions button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px 16px;background:#fff;color:#101210;text-align:left;font-size:15px;line-height:22px}.file-menu-actions button+button{border-top:1px solid #ededf0}.file-menu-actions img{width:20px;height:20px;object-fit:contain;flex-shrink:0;filter:brightness(0)}.file-menu-actions [data-image-action="delete"]{color:#f05252}.file-menu-actions [data-image-action="delete"] img{filter:none}.file-menu-actions button:active{background:#f8f8f8}
 .file-action-menu,.file-action-menu *,.materials-version-open,.materials-version-open *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
-.materials-version-heading{display:flex;align-items:center;gap:10px;min-width:0}.materials-version-heading strong{flex:1;min-width:0}.file-version-badge{flex-shrink:0;padding:2px 7px;border-radius:6px;font-size:12px;line-height:18px;background:#f5f5f5;color:#777}.file-version-badge.is-latest{background:#e3f7f9;color:#009fb4}
+.materials-version-heading{display:flex;align-items:center;gap:10px;min-width:0}.materials-version-heading strong{flex:1;min-width:0}.file-version-latest{color:inherit;font-weight:400}
 .file-menu-content{padding-bottom:12px}.file-menu-preview,.file-menu-actions{box-shadow:none}
 
 /* File surfaces share the existing mobile title, icon and context-menu scales. */
@@ -185,3 +185,16 @@ body[data-page="library"]{font-family:Arial,"PingFang SC",sans-serif;font-size:1
 /* The system/mock status bar belongs to the stationary phone canvas. */
 .materials-preview.materials-file-page{top:var(--reader-system-top,44px);height:calc(100% - var(--reader-system-top,44px));padding-top:0!important}
 .materials-file-page>.file-page-status{display:none}
+
+/* Reuse the document dialogs' shape and type for file-name editing. */
+.materials-rename{width:min(90vw,360px);max-height:80dvh;overflow:auto;border:0;border-radius:20px;padding:24px;background:#fff;color:#101210}
+.materials-rename::backdrop{background:#0006}
+.materials-rename h2{margin:0 0 20px;font-size:18px;line-height:26px;font-weight:600}
+.materials-rename label{display:block;margin-bottom:8px;font-size:14px;line-height:22px;color:#777}
+.materials-rename input{display:block;width:100%;min-height:48px;padding:12px;border:1px solid #dedee1;border-radius:12px;background:#fff;font-family:inherit;font-size:16px;line-height:24px;color:#101210;outline-color:#07b1c7}
+.materials-rename-error{margin:8px 0;color:#f05252;font-size:14px;line-height:22px;overflow-wrap:anywhere}
+.materials-rename-error:empty{display:none}
+.materials-rename form>div{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+.materials-rename button{min-height:44px;min-width:72px;padding:10px 16px;border:0;border-radius:24px;background:#f3f4f5;color:#101210;font-size:16px;line-height:24px}
+.materials-rename button[type=submit]{background:#07b1c7;color:#fff}
+.materials-rename button:disabled{background:#e2e5e6;color:#999}
