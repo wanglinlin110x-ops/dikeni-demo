@@ -713,7 +713,7 @@ window.DemoAccess = (() => {
   if (Array.isArray(viewer.knowledgeScopes)) scopeParts.push([...knowledgeScopes].sort());
   return Object.freeze({
     storageScope: encodeURIComponent(JSON.stringify(scopeParts)),
-    displayName: String(viewer.displayName||'仰望厂端超级管理员'),
+    displayName: String(viewer.displayName||'方程豹厂端超级管理员'),
     titleText: value=>String(value||'').replace(/整理/g,'').replace(/\s{2,}/g,' ').trim(),
     canReadKnowledge(audience) { return knowledgeScopes.includes('*') || knowledgeScopes.includes(audience); },
     canReadEmployee(field, person) {
@@ -2395,6 +2395,90 @@ window.DemoTaskStatus = (() => {
 
 ;
 
+/* Source: history-view.js */
+// Shared history presentation; dates and labels are demo metadata, never message text.
+window.DemoHistory=(()=>{
+  const labels=[1,2,3,4],modes={none:'不分组',time:'时间分组',tag:'标签分组'};
+  const node=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!==undefined)e.textContent=text;return e};
+  const key=()=>`demo-history-view-v1:${DemoAccess.storageScope}`;
+  const dayStart=value=>{const d=new Date(value);d.setHours(0,0,0,0);return d};
+  function timeGroup(updated,now=Date.now()){
+    const today=dayStart(now),yesterday=new Date(today),week=new Date(today);yesterday.setDate(yesterday.getDate()-1);week.setDate(week.getDate()-6);
+    return updated>=today?'今天':updated>=yesterday?'昨天':updated>=week?'近7天':'更早';
+  }
+  const defaultTag=s=>({'initial-history-followup-versions-v1':1,'initial-history-trend-v1':1,'initial-history-store-v1':2,'initial-history-han-v1':2,'initial-history-champion-v1':3,'initial-history-price-v1':4}[s.id]||1+[...s.id].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0)%4);
+  function prepare(data){
+    let changed=false;const presets={'initial-history-champion-v1':[0,2],'initial-history-han-v1':[1,10],'initial-history-trend-v1':[3,2],'initial-history-price-v1':[10,2],'initial-history-followup-versions-v1':[0,6],'initial-history-store-v1':[0,10]};
+    const sessions=data.sessions.map(s=>{let result=s;if(!labels.includes(s.historyTag)){result={...s,historyTag:defaultTag(s)};changed=true}
+      const preset=presets[s.id],untouched=preset&&s.initialHistoryEntry&&!s.customTitle&&s.messages.length===preset[1]&&s.messages.every((m,i)=>!m.regeneration&&!m.origin&&(!m.taskStatus||s.id==='initial-history-store-v1'&&i===3&&m.state==='failed'&&!m.demoScenario?.retried));
+      if(!data.historyBucketsDemoVersion&&untouched){const d=dayStart(Date.now());d.setDate(d.getDate()-preset[0]);d.setHours(12,0,0,0);result={...result,updated:Math.min(d.getTime(),Date.now()-2000)};changed=true}return result});
+    if(!data.historyBucketsDemoVersion&&!data.historyCleared){
+      const groups=new Set(sessions.filter(s=>!s.isMainChat&&!s.pinned).map(s=>timeGroup(s.updated)));
+      const examples=[['today','今天',0,'本月门店订单目标概览','本月订单目标完成率是多少？'],['yesterday','昨天',1,'门店区域归属说明','门店区域归属查询'],['week','近7天',3,'汽车置换补贴申请材料','置换补贴需要哪些材料？'],['older','更早',10,'试驾客户价格异议沟通','客户说有点贵，怎么接？']];
+      examples.forEach(([suffix,group,days,title,question],i)=>{const id='history-time-demo-'+suffix+'-v1';if(groups.has(group)||(data.deletedIds||[]).includes(id)||sessions.some(s=>s.id===id))return;const reply=HomeReplies.reply(question,{}),d=dayStart(Date.now());d.setDate(d.getDate()-days);d.setHours(12,0,0,0);sessions.push({id,title,initialHistoryEntry:true,historyTag:i+1,updated:Math.min(d.getTime(),Date.now()-2000),context:reply.context,messages:[{id:id+'-u',role:'user',text:question},{id:id+'-a',role:'assistant',state:'complete',reply}]});changed=true});
+    }
+    return changed||!data.historyBucketsDemoVersion?{...data,sessions,historyBucketsDemoVersion:1}:data;
+  }
+  function readPrefs(){try{const p=JSON.parse(localStorage.getItem(key())||'{}');return{group:Object.hasOwn(modes,p.group)?p.group:'time',tags:Array.isArray(p.tags)?labels.filter(t=>p.tags.includes(t)):[]}}catch{return{group:'time',tags:[]}}}
+  function fileText(file){const f=ArtifactVersions.displayFile(file),d=f.document;return[f.title,f.name,d?.intro,d?.summary,...d?.headers||[],...(d?.rows||[]).flat(),...d?.notes||[],...(d?.sections||[]).flatMap(a=>[a.title,...a.paragraphs||[],...a.items||[],...(a.rows||[]).flat()])].filter(Boolean).join(' ')}
+  const searchable=s=>s.messages.map(m=>{const reply=m.role==='assistant'&&m.state==='complete'?m.reply:null,files=(reply?.libraryFiles||[]).filter(file=>!ArtifactVersions.isDeleted(file)).map(file=>({key:file.key,text:fileText(file)}));return{message:m,files,text:[m.role==='user'?m.text:'',m.state==='failed'?m.failure?.title:'',m.state==='failed'?m.failure?.text:'',reply?.title,reply?.question,...reply?.paragraphs||[],...(reply?.rows||[]).flat(),...files.map(f=>f.text)].filter(Boolean).join(' ')}});
+  function match(s,query){const tokens=query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean),parts=searchable(s),title=s.title.toLowerCase(),all=[title,...parts.map(p=>p.text.toLowerCase())].join(' ');if(!tokens.every(t=>all.includes(t)))return null;const titleMatch=tokens.every(t=>title.includes(t)),hit=parts.find(p=>tokens.every(t=>p.text.toLowerCase().includes(t)))||parts.find(p=>tokens.some(t=>p.text.toLowerCase().includes(t))),file=!titleMatch&&tokens.length&&hit?.files.find(f=>tokens.every(t=>f.text.toLowerCase().includes(t)));let text=file?.text||hit?.text||'';const index=Math.max(0,text.toLowerCase().indexOf(tokens[0]||''));text=text.slice(Math.max(0,index-16),index+80);return{messageId:hit?.message.id||'',fileKey:file?.key||'',snippet:text,titleMatch}}
+  function mount(root,{refresh,bindLongPress}){
+    let prefs=readPrefs(),trigger,view='main',draft=[],searching=false,query='',searchTags=[],searchScroll=0;
+    const visibilityKey=key()+':features-hidden';
+    const readHidden=()=>{try{return localStorage.getItem(visibilityKey)==='1'}catch{return false}};
+    let featuresHidden=readHidden(),taps=[];
+    const brand=root.querySelector('.history-heading h2');brand.setAttribute('role','button');brand.setAttribute('aria-label','标签与筛选展示开关，连按三次切换');brand.tabIndex=0;
+    const applyVisibility=()=>{root.classList.toggle('history-simplified',featuresHidden);brand.setAttribute('aria-pressed',String(!featuresHidden))};applyVisibility();
+    function tapBrand(event){const now=performance.now();taps=taps.filter(t=>now-t<=1500);taps.push(now);if(event.detail===3||taps.length===3){taps=[];featuresHidden=!featuresHidden;try{localStorage.setItem(visibilityKey,featuresHidden?'1':'0')}catch{}close();applyVisibility();preserveRefresh()}}
+    brand.addEventListener('click',tapBrand);brand.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();tapBrand(event)}});
+
+    try{const saved=JSON.parse(sessionStorage.getItem(key()+':search')||'null');if(saved){searching=!!saved.open;query=saved.query||'';searchTags=labels.filter(t=>saved.tags?.includes(t));searchScroll=Number(saved.scroll)||0}}catch{}
+    const scroller=root.querySelector('.history-content'),list=root.querySelector('.history-recent-list'),pinned=root.querySelector('.history-pinned-list');
+    const header=(title,action=true)=>{const h=node('div','history-section-heading');h.append(node('h3','',title));if(action){const button=node('button','history-view-more');button.type='button';button.setAttribute('aria-label',title+'设置');button.innerHTML='<img src="assets/history-more.svg" alt="">';button.onclick=()=>open(button);button.classList.toggle('is-active',prefs.tags.length>0||prefs.group!=='time');h.append(button)}return h};
+    const pinnedHeader=header('置顶'),recordsHeader=header('对话记录'),summary=node('div','history-view-summary');pinned.before(pinnedHeader);list.before(recordsHeader,summary);
+    const search=node('div','history-search-box'),searchInput=node('input',''),cancel=node('button','','取消');searchInput.type='search';searchInput.placeholder='搜索对话和内容';searchInput.setAttribute('aria-label','搜索对话关键词');cancel.type='button';const searchBar=node('div','history-search-bar');searchBar.append(searchInput,cancel);const searchFilters=node('div','history-search-tags');search.append(searchBar,searchFilters);root.querySelector('.history-list').before(search);search.hidden=!searching;searchInput.value=query;
+    const saveSearch=()=>{try{sessionStorage.setItem(key()+':search',JSON.stringify({open:searching,query,tags:searchTags,scroll:searchScroll}))}catch{}};
+    const syncSearch=()=>{searchFilters.replaceChildren();for(const tag of labels){const b=node('button','',`标签${tag}`);b.type='button';b.setAttribute('aria-pressed',String(searchTags.includes(tag)));b.onclick=()=>{searchTags=searchTags.includes(tag)?searchTags.filter(t=>t!==tag):[...searchTags,tag];saveSearch();syncSearch();refresh()};searchFilters.append(b)}};
+    searchInput.oninput=()=>{query=searchInput.value;saveSearch();refresh()};
+    function toggleSearch(){if(!searching)searchScroll=scroller.scrollTop;searching=!searching;search.hidden=!searching;saveSearch();refresh();if(searching)searchInput.focus();else{root.querySelector('.history-search').focus();scroller.scrollTop=searchScroll}}cancel.onclick=toggleSearch;syncSearch();
+    const layer=node('div','history-view-layer');layer.hidden=true;const backdrop=node('button','history-view-backdrop');backdrop.type='button';backdrop.setAttribute('aria-label','关闭记录设置');const panel=node('section','history-view-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','对话记录设置');panel.tabIndex=-1;layer.append(backdrop,panel);root.append(layer);
+    const row=(title,value,icon,click)=>{const b=node('button','history-view-row');b.type='button';if(icon){const img=node('img','');img.src='assets/'+icon;img.alt='';b.append(img)}b.append(node('span','history-view-row-title',title),node('span','history-view-row-value',value),node('span','history-view-arrow','›'));b.onclick=click;return b};
+    const preserveRefresh=()=>{const y=scroller.scrollTop;refresh();scroller.scrollTop=y};
+    function store(next){try{localStorage.setItem(key(),JSON.stringify(next));prefs=next;preserveRefresh();return true}catch{const error=node('p','history-view-error','设置未能保存，请检查浏览器存储后重试');error.setAttribute('role','status');panel.querySelector('.history-view-error')?.remove();panel.append(error);return false}}
+    function renderPanel(){panel.replaceChildren();const caption=node('div','history-view-caption');if(view!=='main'){const back=node('button','','返回');back.type='button';back.onclick=()=>{view='main';renderPanel()};caption.append(back)}caption.append(node('h2','',view==='main'?'对话记录设置':view==='group'?'对话分组':'标签筛选'));panel.append(caption);const card=node('div','history-view-options');panel.append(card);
+      if(view==='main'){card.append(row('对话分组',modes[prefs.group],'history-group.svg',()=>{view='group';renderPanel()}),row('标签筛选',prefs.tags.length?`已选${prefs.tags.length}个标签`:'全部','history-filter.svg',()=>{view='tags';draft=[...prefs.tags];renderPanel()}));const reset=node('button','history-view-reset','恢复默认设置');reset.type='button';reset.onclick=()=>{if(store({group:'time',tags:[]}))renderPanel()};panel.append(reset)}
+      if(view==='group'){card.setAttribute('role','radiogroup');card.setAttribute('aria-label','对话分组')}
+      if(view==='group')for(const [value,title]of Object.entries(modes)){const b=node('button','history-view-choice',title);b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',String(value===prefs.group));b.append(node('span','',value===prefs.group?'✓':''));b.onclick=()=>{if(store({...prefs,group:value})){view='main';renderPanel()}};card.append(b)}
+      if(view==='tags'){for(const tag of labels){const b=node('button','history-view-choice',`标签${tag}`);b.type='button';b.setAttribute('aria-pressed',String(draft.includes(tag)));b.append(node('span','',draft.includes(tag)?'✓':''));b.onclick=()=>{draft=draft.includes(tag)?draft.filter(t=>t!==tag):[...draft,tag];renderPanel()};card.append(b)}const footer=node('div','history-view-footer'),reset=node('button','','重置'),apply=node('button','history-view-apply','应用');reset.type=apply.type='button';reset.onclick=()=>{draft=[];renderPanel()};apply.onclick=()=>{if(store({...prefs,tags:labels.filter(t=>draft.includes(t))}))close()};footer.append(reset,apply);panel.append(footer)}
+      panel.querySelector('button')?.focus({preventScroll:true});
+    }
+    function open(button){if(featuresHidden)return;trigger=button;view='main';layer.hidden=false;root.querySelector('.history-panel').inert=true;renderPanel()}
+    function close(){if(layer.hidden)return;layer.hidden=true;root.querySelector('.history-panel').inert=false;trigger?.focus({preventScroll:true})}backdrop.onclick=close;
+    layer.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(view==='main')close();else{view='main';renderPanel()}}if(event.key==='Tab'){const items=[...panel.querySelectorAll('button')],first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}}});
+    const empty=(parent,text)=>{const e=node('p','history-empty',text);if(prefs.tags.length&&!searching&&!featuresHidden){const reset=node('button','history-clear-filter','清除筛选');reset.type='button';reset.onclick=()=>store({...prefs,tags:[]});e.append(reset)}parent.append(e)};
+    function render(sessions,activeId){const y=scroller.scrollTop;list.replaceChildren();pinned.replaceChildren();summary.replaceChildren();search.hidden=!searching;root.querySelector('.history-primary').hidden=searching;root.querySelector('.history-divider').hidden=searching;
+      const activeTags=featuresHidden?[]:searching?searchTags:prefs.tags,activeGroup=featuresHidden?'simpletime':prefs.group,all=sessions.filter(s=>searching||!s.isMainChat),filtered=all.filter(s=>!activeTags.length||activeTags.includes(s.historyTag)),rows=searching?filtered.map(s=>({s,hit:match(s,query)})).filter(r=>r.hit).sort((a,b)=>Number(b.hit.titleMatch)-Number(a.hit.titleMatch)):filtered.map(s=>({s}));
+      recordsHeader.hidden=featuresHidden&&!searching;recordsHeader.querySelector('h3').textContent=searching?'搜索结果':'对话记录';recordsHeader.querySelector('button').hidden=searching||featuresHidden;pinnedHeader.hidden=searching||!all.some(s=>s.pinned);pinned.hidden=searching||!all.some(s=>s.pinned);root.querySelectorAll('.history-view-more').forEach(b=>{b.hidden=featuresHidden||searching;b.classList.toggle('is-active',prefs.tags.length>0||prefs.group!=='time')});
+      if(searching)summary.textContent=`找到${rows.length}条对话`;else if(prefs.tags.length&&!featuresHidden){summary.append(node('span','',prefs.tags.map(t=>'标签'+t).join('、')+` · ${rows.length}条`));const reset=node('button','','清除');reset.type='button';reset.onclick=()=>store({...prefs,tags:[]});summary.append(reset)}summary.hidden=!summary.childNodes.length;
+      let previous;
+      for(const {s,hit}of rows){const target=s.pinned&&!searching?pinned:list,group=searching||s.pinned?'':activeGroup==='simpletime'?(timeGroup(s.updated)==='今天'?'今天':'更早'):activeGroup==='time'?timeGroup(s.updated):activeGroup==='tag'?'标签'+s.historyTag:'';
+        if(group&&group!==previous){list.append(node('h3','history-date-group',group));previous=group}
+        const button=node('button','history-recent');button.type='button';button.dataset.sessionId=s.id;button.setAttribute('aria-label',s.title);const badge=node('span','history-label-badge',String(s.historyTag).padStart(2,'0'));badge.setAttribute('aria-label','标签'+s.historyTag);const body=node('span','history-item-body');body.append(node('span','history-session-title',s.title));if(hit&&query){button.dataset.matchMessage=hit.messageId;if(hit.fileKey)button.dataset.matchFile=hit.fileKey;body.append(node('small','history-search-excerpt',hit.snippet))}button.append(badge,body);window.DemoTaskStatus?.decorate(s,button);if(s.id===activeId){button.classList.add('selected');button.setAttribute('aria-current','page')}button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');target.append(button);bindLongPress(button);
+      }
+      // Tag grouping is stable, not interleaved by update time.
+      if(!searching&&activeGroup==='tag'){const buttons=[...list.querySelectorAll('.history-recent')];list.replaceChildren();for(const tag of labels){const matching=buttons.filter(b=>b.querySelector('.history-label-badge').getAttribute('aria-label')==='标签'+tag);if(matching.length)list.append(node('h3','history-date-group','标签'+tag),...matching)}}
+      if(!list.querySelector('.history-recent'))empty(list,searching?'未找到符合条件的对话':all.some(s=>!s.pinned)?'暂无符合标签条件的对话':'暂无历史对话');if(!pinned.hidden&&!pinned.children.length)empty(pinned,'暂无符合标签条件的置顶对话');scroller.scrollTop=y;
+    }
+    window.addEventListener('pageshow',event=>{if(event.persisted){prefs=readPrefs();featuresHidden=readHidden();applyVisibility();preserveRefresh()}});
+    window.addEventListener('storage',event=>{if(event.key===key()){prefs=readPrefs();preserveRefresh()}if(event.key===visibilityKey){featuresHidden=readHidden();close();applyVisibility();preserveRefresh()}});
+    return{render,toggleSearch,close,isOpen:()=>!layer.hidden,back:()=>{if(!layer.hidden){close();return true}if(searching){toggleSearch();return true}return false}};
+  }
+  return{prepare,timeGroup,mount};
+})();
+
+;
+
 /* Source: chat-session.js */
 window.ChatConversations = (() => {
   const defaultScope = encodeURIComponent(JSON.stringify(['general_manager', ['hometown', 'joinedAt'], ['*']]));
@@ -2502,7 +2586,7 @@ window.ChatConversations = (() => {
     return DemoChat.reply(text,context);
   }
   function initializeHistory(data){
-    if(data.historyCleared)return data;
+    if(data.historyCleared)return window.DemoHistory?.prepare(data)||data;
     if(!window.ConversationMaterials?.initialSessions)return data;
     const comparable=text=>String(text||'').replace(/[\s？?，,。！!]/g,'');
     const candidates=data.initialHistoryVersion===1?[]:ConversationMaterials.initialSessions();
@@ -2520,6 +2604,7 @@ window.ChatConversations = (() => {
         return{...session,updated:recent.getTime()-(session.id==='initial-history-price-v1'?4:3)*60000};
       })};changed=true;
     }
+    if(window.DemoHistory){const prepared=DemoHistory.prepare(next);changed||=prepared!==next;next=prepared}
     if(!changed)return data;
     try{localStorage.setItem(key,JSON.stringify(next));return next}catch{return data}
   }
@@ -2574,6 +2659,7 @@ window.ChatConversations = (() => {
     if (index >= 0) {
       const stored = data.sessions[index];
       session.pinned = Boolean(stored.pinned);
+      if([1,2,3,4].includes(stored.historyTag))session.historyTag=stored.historyTag;
       if (stored.customTitle) { session.customTitle = stored.customTitle; session.title = stored.customTitle; }
       data.sessions[index] = session;
     } else data.sessions.push(session);
@@ -3472,6 +3558,7 @@ window.VoiceUnderstanding = (() => {
   const isChatFlow = ['index', 'input', 'conversation'].includes(page);
   const fromRecent = page === 'conversation' && ['recent','main'].includes(new URLSearchParams(location.search).get('from'));
   let chat;
+  let historyView;
   let draftReady=false,draftKey;
   let attachments;
   let thinking = false;
@@ -3558,6 +3645,8 @@ window.VoiceUnderstanding = (() => {
   document.addEventListener('demo-back', event => {
     if (voiceInput?.active) { event.preventDefault(); voiceInput.cancel(false); }
     else if (attachments && !attachments.panel.hidden) { event.preventDefault(); attachments.close(); }
+    else if (activeOverlay&&historyContext) { event.preventDefault(); closeHistoryContext(); }
+    else if (activeOverlay?.dataset.overlay==='history'&&historyView?.back()) { event.preventDefault(); }
     else if (activeOverlay) { event.preventDefault(); if (historyContext) closeHistoryContext(); else closeOverlay(); }
     else if (fromRecent) { event.preventDefault(); openOverlay('history', $('[data-name="Button - 打开菜单"]')); }
   });
@@ -3814,7 +3903,7 @@ window.VoiceUnderstanding = (() => {
 
           </nav>
         </div>
-        <div class="history-footer"><div class="history-new-row"><button class="history-new">新建对话</button></div><div class="history-account"><div class="history-user"><i class="history-avatar account-avatar" role="img" aria-label="用户头像"><img src="assets/account-avatar-person.svg" width="72" height="67" alt=""></i><span>仰望厂端超级管理员</span></div><button class="history-settings" type="button" aria-label="设置"><img src="assets/history-settings.svg" alt=""></button></div></div>
+        <div class="history-footer"><div class="history-new-row"><button class="history-new">新建对话</button></div><div class="history-account"><div class="history-user"><i class="history-avatar account-avatar" role="img" aria-label="用户头像"><img src="assets/account-avatar-person.svg" width="72" height="67" alt=""></i><span>方程豹厂端超级管理员</span></div><button class="history-settings" type="button" aria-label="设置"><img src="assets/history-settings.svg" alt=""></button></div></div>
       </aside><div class="overlay-status" aria-hidden="true"></div><div class="overlay-home-indicator" aria-hidden="true"></div>`;
     const feedback = document.createElement('div');
     feedback.className = 'ui-overlay feedback-overlay';
@@ -3916,7 +4005,7 @@ window.VoiceUnderstanding = (() => {
       sessionStorage.setItem('demo-settings-return',location.pathname.split('/').pop()+location.search);
       DemoMotion.navigate('settings.html');
     });
-    $('.history-search', history).addEventListener('click', () => toast('对话搜索功能暂未开放'));
+    $('.history-search', history).addEventListener('click', () => historyView.toggleSearch());
     $('.history-project', history).addEventListener('click', () => {
       rememberSidebar('project');
       sessionStorage.setItem('demo-project-return', location.pathname.split('/').pop() || 'index.html');
@@ -3948,6 +4037,7 @@ window.VoiceUnderstanding = (() => {
     const recentList = document.createElement('div');
     recentList.className = 'history-recent-list';
     $('.history-list', history).append(recentList);
+    historyView=DemoHistory.mount(history,{refresh:refreshHistory,bindLongPress:bindHistoryLongPress});
     $('.history-list', history).addEventListener('click', event => {
       const button = event.target.closest('[data-session-id]');
       if (button) selectSidebar('recent');
@@ -3955,11 +4045,12 @@ window.VoiceUnderstanding = (() => {
       if (button.dataset.longPressed === 'true') { delete button.dataset.longPressed; return; }
       sessionStorage.setItem('demo-recent-sidebar-scroll', String($('.history-content', history).scrollTop));
       ChatConversations.activate(button.dataset.sessionId);
-      DemoMotion.navigate('conversation.html?session='+encodeURIComponent(button.dataset.sessionId)+'&from=recent');
+      const destination='conversation.html?session='+encodeURIComponent(button.dataset.sessionId)+'&from=recent'+(button.dataset.matchMessage?'#message-'+encodeURIComponent(button.dataset.matchMessage):'');
+      DemoMotion.navigate(button.dataset.matchFile?'library.html?conversation='+encodeURIComponent(button.dataset.sessionId)+'&preview='+encodeURIComponent(button.dataset.matchFile)+'&from=chat&returnTo='+encodeURIComponent(destination)+'#files':destination);
     });
     document.addEventListener('keydown', event => {
       if (!activeOverlay) return;
-      if (event.key === 'Escape') { event.preventDefault(); if (historyContext) closeHistoryContext(); else closeOverlay(); }
+      if (event.key === 'Escape') { event.preventDefault(); if (historyContext) closeHistoryContext(); else if(!historyView?.back())closeOverlay(); }
       if (event.key === 'Tab') {
         const scope = historyContext ? $('.history-context', activeOverlay) : activeOverlay;
         const buttons = $$('button:not(:disabled), textarea, input', scope).filter(node => node.getClientRects().length && !node.closest('[inert]'));
@@ -4025,7 +4116,7 @@ window.VoiceUnderstanding = (() => {
       if (feedbackMessage?.disliked) toast('已记录这条回答的不满意反馈');
       feedbackMessage = undefined;
     }
-    closeHistoryContext();
+    closeHistoryContext();historyView?.close();
     if (activeOverlay.dataset.overlay === 'history' && /^#sidebar-/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search);
     const overlay = activeOverlay;
     // Keep the page inert until the exiting panel is fully off screen.
@@ -4098,41 +4189,9 @@ window.VoiceUnderstanding = (() => {
     });
   }
   function refreshHistory() {
-    const list = $('.history-recent-list');
-    if (!list) return;
-    list.replaceChildren();
-    const pinned = $('.history-pinned-list'); pinned.replaceChildren();
-    const allSessions = ChatConversations.list();
-    const mainSession = allSessions.find(session=>session.isMainChat);
-    const mainButton = $('.history-main');
-    if(mainSession && mainButton){mainButton.dataset.sessionId=mainSession.id;window.DemoTaskStatus?.decorate(mainSession,mainButton);}
-    const sessions = allSessions.filter(session=>!session.isMainChat);
-    let previousGroup;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    sessions.forEach(session => {
-      const date = new Date(session.updated || 0);
-      const group = date >= today ? '今天' : '最近';
-      if (!session.pinned && group !== previousGroup) {
-        const heading = document.createElement('h3'); heading.className = 'history-date-group'; heading.textContent = group; list.append(heading); previousGroup = group;
-      }
-      const button = document.createElement('button');
-      button.className = 'history-recent';
-      button.dataset.sessionId = session.id;
-      button.setAttribute('aria-label', session.title);
-      const title = document.createElement('span'); title.className = 'history-session-title'; title.textContent = session.title;
-      button.append(title);
-      window.DemoTaskStatus?.decorate(session,button);
-      if (session.id === ChatConversations.activeId()) { button.classList.add('selected'); button.setAttribute('aria-current', 'page'); }
-      button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-expanded', 'false');
-      (session.pinned ? pinned : list).append(button);
-      bindHistoryLongPress(button);
-    });
-    if (!sessions.length) {
-      const empty = document.createElement('p');
-      empty.className = 'history-empty';
-      empty.textContent = '暂无历史对话';
-      list.append(empty);
-    }
+    if(!historyView)return;const all=ChatConversations.list(),main=all.find(s=>s.isMainChat),button=$('.history-main');
+    if(main&&button){button.dataset.sessionId=main.id;window.DemoTaskStatus?.decorate(main,button)}
+    historyView.render(all,ChatConversations.activeId());
   }
   if (page === 'conversation') {
     const params=new URLSearchParams(location.search),requestedId=params.get('branch')||params.get('session');

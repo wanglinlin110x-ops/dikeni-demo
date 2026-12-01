@@ -6,6 +6,7 @@
   const isChatFlow = ['index', 'input', 'conversation'].includes(page);
   const fromRecent = page === 'conversation' && ['recent','main'].includes(new URLSearchParams(location.search).get('from'));
   let chat;
+  let historyView;
   let draftReady=false,draftKey;
   let attachments;
   let thinking = false;
@@ -92,6 +93,8 @@
   document.addEventListener('demo-back', event => {
     if (voiceInput?.active) { event.preventDefault(); voiceInput.cancel(false); }
     else if (attachments && !attachments.panel.hidden) { event.preventDefault(); attachments.close(); }
+    else if (activeOverlay&&historyContext) { event.preventDefault(); closeHistoryContext(); }
+    else if (activeOverlay?.dataset.overlay==='history'&&historyView?.back()) { event.preventDefault(); }
     else if (activeOverlay) { event.preventDefault(); if (historyContext) closeHistoryContext(); else closeOverlay(); }
     else if (fromRecent) { event.preventDefault(); openOverlay('history', $('[data-name="Button - 打开菜单"]')); }
   });
@@ -348,7 +351,7 @@
 
           </nav>
         </div>
-        <div class="history-footer"><div class="history-new-row"><button class="history-new">新建对话</button></div><div class="history-account"><div class="history-user"><i class="history-avatar account-avatar" role="img" aria-label="用户头像"><img src="assets/account-avatar-person.svg" width="72" height="67" alt=""></i><span>仰望厂端超级管理员</span></div><button class="history-settings" type="button" aria-label="设置"><img src="assets/history-settings.svg" alt=""></button></div></div>
+        <div class="history-footer"><div class="history-new-row"><button class="history-new">新建对话</button></div><div class="history-account"><div class="history-user"><i class="history-avatar account-avatar" role="img" aria-label="用户头像"><img src="assets/account-avatar-person.svg" width="72" height="67" alt=""></i><span>方程豹厂端超级管理员</span></div><button class="history-settings" type="button" aria-label="设置"><img src="assets/history-settings.svg" alt=""></button></div></div>
       </aside><div class="overlay-status" aria-hidden="true"></div><div class="overlay-home-indicator" aria-hidden="true"></div>`;
     const feedback = document.createElement('div');
     feedback.className = 'ui-overlay feedback-overlay';
@@ -450,7 +453,7 @@
       sessionStorage.setItem('demo-settings-return',location.pathname.split('/').pop()+location.search);
       DemoMotion.navigate('settings.html');
     });
-    $('.history-search', history).addEventListener('click', () => toast('对话搜索功能暂未开放'));
+    $('.history-search', history).addEventListener('click', () => historyView.toggleSearch());
     $('.history-project', history).addEventListener('click', () => {
       rememberSidebar('project');
       sessionStorage.setItem('demo-project-return', location.pathname.split('/').pop() || 'index.html');
@@ -482,6 +485,7 @@
     const recentList = document.createElement('div');
     recentList.className = 'history-recent-list';
     $('.history-list', history).append(recentList);
+    historyView=DemoHistory.mount(history,{refresh:refreshHistory,bindLongPress:bindHistoryLongPress});
     $('.history-list', history).addEventListener('click', event => {
       const button = event.target.closest('[data-session-id]');
       if (button) selectSidebar('recent');
@@ -489,11 +493,12 @@
       if (button.dataset.longPressed === 'true') { delete button.dataset.longPressed; return; }
       sessionStorage.setItem('demo-recent-sidebar-scroll', String($('.history-content', history).scrollTop));
       ChatConversations.activate(button.dataset.sessionId);
-      DemoMotion.navigate('conversation.html?session='+encodeURIComponent(button.dataset.sessionId)+'&from=recent');
+      const destination='conversation.html?session='+encodeURIComponent(button.dataset.sessionId)+'&from=recent'+(button.dataset.matchMessage?'#message-'+encodeURIComponent(button.dataset.matchMessage):'');
+      DemoMotion.navigate(button.dataset.matchFile?'library.html?conversation='+encodeURIComponent(button.dataset.sessionId)+'&preview='+encodeURIComponent(button.dataset.matchFile)+'&from=chat&returnTo='+encodeURIComponent(destination)+'#files':destination);
     });
     document.addEventListener('keydown', event => {
       if (!activeOverlay) return;
-      if (event.key === 'Escape') { event.preventDefault(); if (historyContext) closeHistoryContext(); else closeOverlay(); }
+      if (event.key === 'Escape') { event.preventDefault(); if (historyContext) closeHistoryContext(); else if(!historyView?.back())closeOverlay(); }
       if (event.key === 'Tab') {
         const scope = historyContext ? $('.history-context', activeOverlay) : activeOverlay;
         const buttons = $$('button:not(:disabled), textarea, input', scope).filter(node => node.getClientRects().length && !node.closest('[inert]'));
@@ -559,7 +564,7 @@
       if (feedbackMessage?.disliked) toast('已记录这条回答的不满意反馈');
       feedbackMessage = undefined;
     }
-    closeHistoryContext();
+    closeHistoryContext();historyView?.close();
     if (activeOverlay.dataset.overlay === 'history' && /^#sidebar-/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search);
     const overlay = activeOverlay;
     // Keep the page inert until the exiting panel is fully off screen.
@@ -632,41 +637,9 @@
     });
   }
   function refreshHistory() {
-    const list = $('.history-recent-list');
-    if (!list) return;
-    list.replaceChildren();
-    const pinned = $('.history-pinned-list'); pinned.replaceChildren();
-    const allSessions = ChatConversations.list();
-    const mainSession = allSessions.find(session=>session.isMainChat);
-    const mainButton = $('.history-main');
-    if(mainSession && mainButton){mainButton.dataset.sessionId=mainSession.id;window.DemoTaskStatus?.decorate(mainSession,mainButton);}
-    const sessions = allSessions.filter(session=>!session.isMainChat);
-    let previousGroup;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    sessions.forEach(session => {
-      const date = new Date(session.updated || 0);
-      const group = date >= today ? '今天' : '最近';
-      if (!session.pinned && group !== previousGroup) {
-        const heading = document.createElement('h3'); heading.className = 'history-date-group'; heading.textContent = group; list.append(heading); previousGroup = group;
-      }
-      const button = document.createElement('button');
-      button.className = 'history-recent';
-      button.dataset.sessionId = session.id;
-      button.setAttribute('aria-label', session.title);
-      const title = document.createElement('span'); title.className = 'history-session-title'; title.textContent = session.title;
-      button.append(title);
-      window.DemoTaskStatus?.decorate(session,button);
-      if (session.id === ChatConversations.activeId()) { button.classList.add('selected'); button.setAttribute('aria-current', 'page'); }
-      button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-expanded', 'false');
-      (session.pinned ? pinned : list).append(button);
-      bindHistoryLongPress(button);
-    });
-    if (!sessions.length) {
-      const empty = document.createElement('p');
-      empty.className = 'history-empty';
-      empty.textContent = '暂无历史对话';
-      list.append(empty);
-    }
+    if(!historyView)return;const all=ChatConversations.list(),main=all.find(s=>s.isMainChat),button=$('.history-main');
+    if(main&&button){button.dataset.sessionId=main.id;window.DemoTaskStatus?.decorate(main,button)}
+    historyView.render(all,ChatConversations.activeId());
   }
   if (page === 'conversation') {
     const params=new URLSearchParams(location.search),requestedId=params.get('branch')||params.get('session');

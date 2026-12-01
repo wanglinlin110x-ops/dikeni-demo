@@ -9,7 +9,7 @@ window.DemoAccess = (() => {
   if (Array.isArray(viewer.knowledgeScopes)) scopeParts.push([...knowledgeScopes].sort());
   return Object.freeze({
     storageScope: encodeURIComponent(JSON.stringify(scopeParts)),
-    displayName: String(viewer.displayName||'仰望厂端超级管理员'),
+    displayName: String(viewer.displayName||'方程豹厂端超级管理员'),
     titleText: value=>String(value||'').replace(/整理/g,'').replace(/\s{2,}/g,' ').trim(),
     canReadKnowledge(audience) { return knowledgeScopes.includes('*') || knowledgeScopes.includes(audience); },
     canReadEmployee(field, person) {

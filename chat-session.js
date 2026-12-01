@@ -104,7 +104,7 @@ window.ChatConversations = (() => {
     return DemoChat.reply(text,context);
   }
   function initializeHistory(data){
-    if(data.historyCleared)return data;
+    if(data.historyCleared)return window.DemoHistory?.prepare(data)||data;
     if(!window.ConversationMaterials?.initialSessions)return data;
     const comparable=text=>String(text||'').replace(/[\s？?，,。！!]/g,'');
     const candidates=data.initialHistoryVersion===1?[]:ConversationMaterials.initialSessions();
@@ -122,6 +122,7 @@ window.ChatConversations = (() => {
         return{...session,updated:recent.getTime()-(session.id==='initial-history-price-v1'?4:3)*60000};
       })};changed=true;
     }
+    if(window.DemoHistory){const prepared=DemoHistory.prepare(next);changed||=prepared!==next;next=prepared}
     if(!changed)return data;
     try{localStorage.setItem(key,JSON.stringify(next));return next}catch{return data}
   }
@@ -176,6 +177,7 @@ window.ChatConversations = (() => {
     if (index >= 0) {
       const stored = data.sessions[index];
       session.pinned = Boolean(stored.pinned);
+      if([1,2,3,4].includes(stored.historyTag))session.historyTag=stored.historyTag;
       if (stored.customTitle) { session.customTitle = stored.customTitle; session.title = stored.customTitle; }
       data.sessions[index] = session;
     } else data.sessions.push(session);
