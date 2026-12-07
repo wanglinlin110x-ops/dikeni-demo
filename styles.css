@@ -1599,6 +1599,8 @@ body[data-page="conversation"] .chat-thread .chat-answer-sales{gap:32px;padding-
 .chat-artifact-file .file-version-badge{display:inline-flex;flex:0 0 auto;flex-direction:row;gap:0;width:auto}
 .chat-artifact-file .chat-file-details{display:block;flex:1 1 auto}
 
+body[data-page="conversation"] .chat-thread{padding-left:40px;padding-right:40px}
+
 /* Replies share the page surface; only nested content blocks receive a surface. */
 body .chat-thread :is(.chat-answer.chat-answer,.clarification-card,.response-failure){background:transparent;border-radius:0;padding:0;box-shadow:none}
 body[data-page="conversation"] .chat-thread :is(.chat-answer.chat-answer,.clarification-card,.response-failure){background:transparent;border-radius:0;padding:0;box-shadow:none}
