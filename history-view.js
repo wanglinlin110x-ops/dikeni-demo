@@ -28,7 +28,7 @@ window.DemoHistory=(()=>{
   function mount(root,{refresh,bindLongPress}){
     let prefs=readPrefs(),trigger,view='main',draft=[],searching=false,query='',searchTags=[],searchScroll=0;
     const visibilityKey=key()+':features-hidden';
-    const readHidden=()=>{try{return localStorage.getItem(visibilityKey)==='1'}catch{return false}};
+    const readHidden=()=>{try{return localStorage.getItem(visibilityKey)!=='0'}catch{return true}};
     let featuresHidden=readHidden(),taps=[];
     const brand=root.querySelector('.history-heading h2');brand.setAttribute('role','button');brand.setAttribute('aria-label','标签与筛选展示开关，连按三次切换');brand.tabIndex=0;
     const applyVisibility=()=>{root.classList.toggle('history-simplified',featuresHidden);brand.setAttribute('aria-pressed',String(!featuresHidden))};applyVisibility();
