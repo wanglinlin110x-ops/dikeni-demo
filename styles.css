@@ -1599,6 +1599,24 @@ body[data-page="conversation"] .chat-thread .chat-answer-sales{gap:32px;padding-
 .chat-artifact-file .file-version-badge{display:inline-flex;flex:0 0 auto;flex-direction:row;gap:0;width:auto}
 .chat-artifact-file .chat-file-details{display:block;flex:1 1 auto}
 
+/* Replies share the page surface; only nested content blocks receive a surface. */
+body .chat-thread :is(.chat-answer.chat-answer,.clarification-card,.response-failure){background:transparent;border-radius:0;padding:0;box-shadow:none}
+body[data-page="conversation"] .chat-thread :is(.chat-answer.chat-answer,.clarification-card,.response-failure){background:transparent;border-radius:0;padding:0;box-shadow:none}
+body .chat-thread{--reply-block-surface:#f8f8f8}
+body .chat-thread :is(.chat-source-disclosure,.chat-lead-disclosures,.chat-lead-window,.chat-artifact-file,.chat-artifact-file>button:first-child,.chat-artifact-history,.chat-reply-files>button,.chat-library-image,.chat-script,.chat-next-step){background:var(--reply-block-surface)}
+body[data-page="conversation"] .chat-thread .chat-source-disclosure .chat-sources{background:transparent}
+body .chat-thread .chat-sources{background:var(--reply-block-surface)}
+body[data-page="conversation"] .chat-thread .chat-answer .chat-metrics>div{background:var(--reply-block-surface)}
+body[data-page="conversation"] .chat-thread .chat-table-wrap,
+body[data-page="conversation"] .chat-thread .chat-table-card .chat-table-wrap,
+body[data-page="conversation"] .chat-thread .chat-table-card td{background:var(--reply-block-surface)}
+body .chat-thread .clarification-options button:not([aria-pressed="true"]){background:var(--reply-block-surface)}
+
+/* Figma 312:2351: question bubbles and separation between conversation turns. */
+body .chat-thread .chat-response+.chat-user{padding-top:32px}
+body .chat-thread .chat-user>p{box-sizing:border-box;max-width:min(620px,100%);margin:0;padding:20px 24px;border-radius:24px;background:#07b1c7;color:#fff;font-size:32px;font-weight:400;line-height:44px;white-space:pre-wrap;word-break:normal;overflow-wrap:break-word;min-width:0}
+.font-large body .chat-thread .chat-user>p{font-size:36px;line-height:56px}
+
 /* Figma 10:4380: numbered labels and shared history-view controls. */
 .history-section-heading{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:36px;padding:0 16px;margin:0 0 12px;gap:16px}
 .history-list .history-section-heading h3{padding:0}
