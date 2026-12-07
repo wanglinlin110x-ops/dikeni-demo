@@ -1596,7 +1596,7 @@ body[data-page="conversation"] .chat-thread .chat-answer-sales{gap:32px;padding-
 .chat-artifact-file>button:first-child .chat-file-meta{display:flex;align-items:center;justify-content:flex-start;gap:16px;width:100%;--version-tag-scale:var(--version-display-scale,2)}
 .chat-file-details{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.chat-artifact-file .file-version-badge{display:inline-flex;flex:0 0 auto;flex-direction:row;gap:0;width:auto}
+.chat-artifact-file .file-version-badge{display:inline-flex;flex:0 0 auto;flex-direction:row;gap:0;width:auto;background:#ffffff}
 .chat-artifact-file .chat-file-details{display:block;flex:1 1 auto}
 
 body[data-page="conversation"] .chat-thread{padding-left:40px;padding-right:40px}
