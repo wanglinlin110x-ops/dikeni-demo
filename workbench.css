@@ -74,3 +74,5 @@ body[data-page="workbench"] .design-screen{height:var(--canvas-height,1624px);mi
   html.mobile-layout:has(body[data-page="workbench"]),
   html.mobile-layout body[data-page="workbench"]{background-color:#fff;background-image:var(--wb-header-background);background-repeat:no-repeat;background-size:100% calc(env(safe-area-inset-top,0px) + var(--wb-native-header-content))}
 }
+
+.wb-header,.wb-content{padding-left:var(--page-content-gutter,40px);padding-right:var(--page-content-gutter,40px)}

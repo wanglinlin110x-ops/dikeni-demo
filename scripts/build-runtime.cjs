@@ -42,7 +42,7 @@ for (const file of fs.readdirSync(root).filter(file => file.endsWith('.html'))) 
     html = html.replace('</head>',`<link rel="preload" as="script" data-runtime-preload href="${versions[name]}"></head>`);
   }
   html=html.replace(/(src|href)="(reader-motion\.(?:js|css))(?:\?[^" ]*)?"/g,(match,attribute,asset)=>`${attribute}="${asset}?v=${hash(fs.readFileSync(path.join(root,asset)))}"`);
-  if(['library.html','settings.html'].includes(file))html=html.replace(/(src|href)="([^"?]+\.(?:js|css))(?:\?[^" ]*)?"/g,(match,attribute,asset)=>{const target=path.join(root,asset);return fs.existsSync(target)?`${attribute}="${asset}?v=${hash(fs.readFileSync(target))}"`:match});
+  if(['library.html','settings.html','projects.html','workbench.html'].includes(file))html=html.replace(/(src|href)="([^"?]+\.(?:js|css))(?:\?[^" ]*)?"/g,(match,attribute,asset)=>{const target=path.join(root,asset);return fs.existsSync(target)?`${attribute}="${asset}?v=${hash(fs.readFileSync(target))}"`:match});
   html=html.replace(/reply-share\.css(?:\?[^\"']*)?/g,`reply-share.css?v=${hash(fs.readFileSync(path.join(root,'reply-share.css')))}`);
   html=html.replace(/task-history\.css(?:\?[^\"']*)?/g,`task-history.css?v=${hash(fs.readFileSync(path.join(root,'task-history.css')))}`);
   if(html!==fs.readFileSync(full,'utf8'))fs.writeFileSync(full,html);

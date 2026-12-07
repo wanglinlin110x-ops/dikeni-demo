@@ -198,3 +198,31 @@ body[data-page="library"]{font-family:Arial,"PingFang SC",sans-serif;font-size:1
 .materials-rename button{min-height:44px;min-width:72px;padding:10px 16px;border:0;border-radius:24px;background:#f3f4f5;color:#101210;font-size:16px;line-height:24px}
 .materials-rename button[type=submit]{background:#07b1c7;color:#fff}
 .materials-rename button:disabled{background:#e2e5e6;color:#999}
+
+/* Native-size pages use the same 40/750 content gutter as the design canvas. */
+.library-shell>.library-header,.library-shell>.library-tabs,.library-shell>#library-content,.library-shell>.library-search-footer{padding-left:5.3333333333%;padding-right:5.3333333333%}
+
+/* Figma 163:2459: image preview chrome uses a 750px design canvas. */
+.image-viewer-status,.image-viewer-home{display:none}
+.materials-image-preview{--image-scale:var(--reader-scale,.5);--image-top:calc(166px * var(--image-scale));--image-bottom:calc(280px * var(--image-scale))}
+.materials-image-preview .image-viewer-status{display:flex;position:absolute;inset:0 auto auto 0;z-index:3;width:750px;height:88px;zoom:var(--image-scale);align-items:center;justify-content:space-between;padding:0 31.34px 0 36px;color:#fff;font-size:28px;font-weight:600;pointer-events:none}
+.image-viewer-status-icons{display:flex;align-items:center;gap:10px}
+.image-viewer-status-icons img{width:auto;height:auto;max-width:none}
+.materials-image-preview>header{inset:78px auto auto 0;width:750px;height:88px;zoom:var(--image-scale);padding:0 40px;justify-content:flex-end;gap:0}
+.materials-image-preview header .materials-close{width:64px;height:64px;padding:8px;border-radius:80px;background:#0003}
+.materials-image-preview header .materials-close .s16{width:48px;height:48px}
+.materials-image-preview header .materials-close img{width:48px;height:48px;max-width:none}
+.materials-image-preview .materials-preview-body{inset:var(--image-top) 0 var(--image-bottom);display:flex;align-items:center;justify-content:center;overflow:auto}
+.materials-image-preview .materials-preview-body img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+.materials-image-preview .materials-image-actions{right:auto;bottom:68px;width:750px;height:212px;zoom:var(--image-scale);padding:32px 40px;gap:0;align-items:center}
+.materials-image-actions button{flex:0 0 140px;width:140px;gap:16px;font-size:26px;line-height:36px;font-weight:400}
+.materials-image-actions button>span{width:96px;height:96px;padding:8px;background:#0003;border:1px solid #fff6;border-radius:80px}
+.materials-image-actions img{width:48px;height:48px;max-width:none}
+.materials-image-preview .image-viewer-home{display:block;position:absolute;left:0;right:0;bottom:0;height:calc(68px * var(--image-scale));pointer-events:none}
+.image-viewer-home>span{display:block;position:absolute;bottom:calc(16px * var(--image-scale));left:50%;transform:translateX(-50%);width:calc(270px * var(--image-scale));height:calc(10px * var(--image-scale));border-radius:100px;background:#fff}
+@media(max-width:600px) and (pointer:coarse){
+ .materials-image-preview{--image-top:calc(env(safe-area-inset-top,0px) + 88px * var(--image-scale));--image-bottom:calc(env(safe-area-inset-bottom,0px) + 212px * var(--image-scale))}
+ .materials-image-preview .image-viewer-status,.materials-image-preview .image-viewer-home{display:none}
+ .materials-image-preview>header{top:calc(env(safe-area-inset-top,0px) / var(--image-scale))}
+ .materials-image-preview .materials-image-actions{bottom:calc(env(safe-area-inset-bottom,0px) / var(--image-scale))}
+}

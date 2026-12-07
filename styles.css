@@ -1601,6 +1601,12 @@ body[data-page="conversation"] .chat-thread .chat-answer-sales{gap:32px;padding-
 
 body[data-page="conversation"] .chat-thread{padding-left:40px;padding-right:40px}
 
+/* Shared page content gutter: 40 design pixels on a 750px canvas. */
+:root{--page-content-gutter:40px}
+body .design-screen .s54{padding-left:var(--page-content-gutter);padding-right:var(--page-content-gutter)}
+body:is([data-page="index"],[data-page="input"]) .s17{padding-left:var(--page-content-gutter);padding-right:var(--page-content-gutter)}
+body:is([data-page="index"],[data-page="input"],[data-page="conversation"]) .s36,.reader-edit-canvas .s36{left:var(--page-content-gutter);right:var(--page-content-gutter)}
+
 /* Replies share the page surface; only nested content blocks receive a surface. */
 body .chat-thread :is(.chat-answer.chat-answer,.clarification-card,.response-failure){background:transparent;border-radius:0;padding:0;box-shadow:none}
 body[data-page="conversation"] .chat-thread :is(.chat-answer.chat-answer,.clarification-card,.response-failure){background:transparent;border-radius:0;padding:0;box-shadow:none}

@@ -25,3 +25,5 @@ body[data-page="settings"]{color:#101210;user-select:none;-webkit-user-select:no
 .settings-meta .settings-privacy-text{color:#07b1c7}
 .settings-screen>.s44{position:relative;flex-shrink:0;height:68px;background:#fff}
 @media(max-width:600px) and (pointer:coarse){.settings-shell{width:100%;height:100dvh;min-height:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}.settings-screen{height:calc((100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / var(--initial-zoom,.5))}}
+
+.settings-body{padding-left:var(--page-content-gutter,40px);padding-right:var(--page-content-gutter,40px)}
